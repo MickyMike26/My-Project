@@ -273,247 +273,411 @@ form.addEventListener('submit', e => {
 /* ---------- Scène 3D ---------- */
 const fig = document.getElementById('fig');
 const pct = document.getElementById('pct');
+const what = document.getElementById('what');
 if (window.THREE) {
   const T = THREE;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new T.WebGLRenderer({antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputEncoding = T.sRGBEncoding;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = .95;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
   fig.prepend(renderer.domElement);
   const scene = new T.Scene();
-  const cam = new T.PerspectiveCamera(36, 1, 0.1, 50);
+  const cam = new T.PerspectiveCamera(32, 1, 0.1, 50);
 
-  scene.add(new T.HemisphereLight(0xdfe6ef, 0x15171a, 0.75));
-  const sun = new T.DirectionalLight(0xffffff, 0.9); sun.position.set(-3, 5, 3); scene.add(sun);
-  const glow = new T.PointLight(0xff5a1f, 2.2, 3.2); scene.add(glow);
+  // Studio : boîtes à lumière pour les reflets du métal
+  const env = new T.Scene();
+  env.background = new T.Color(0x0b0c0e);
+  const panel = (w, h, x, y, z, c, k) => {
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k), side:T.DoubleSide}));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
+  };
+  panel(7, 3, 0, 6, 1, 0xffffff, 1.6);
+  panel(3, 5, -6, 2, 2, 0xdfe8ff, 1.3);
+  panel(3, 5, 6, 2, -1, 0xffd9bf, 1);
+  panel(12, 1.5, 0, 0, -7, 0x3a3f46, 1);
+  const pmrem = new T.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(env, 0.04).texture;
 
-  const PW = 4, PD = 2.6, TW = 1024, TH = 666;
-  const mk = () => { const c = document.createElement('canvas'); c.width = TW; c.height = TH; return c; };
-  const clean = mk(), wall = mk(), stone = mk(), floor = mk(), rust = mk(), out = mk();
-  const sc = stone.getContext('2d'), fc = floor.getContext('2d');
-  const cc = clean.getContext('2d'), wc = wall.getContext('2d'), rc = rust.getContext('2d'), oc = out.getContext('2d');
+  const key = new T.DirectionalLight(0xfff3e6, 1.7);
+  key.position.set(-2.5, 6, 3); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.radius = 4;
+  Object.assign(key.shadow.camera, {left:-3.5, right:3.5, top:3.5, bottom:-3.5, near:1, far:16});
+  scene.add(key, new T.HemisphereLight(0xcfd8e6, 0x101114, 0.3));
+  const glow = new T.PointLight(0xff7a3a, 0, 2.6, 2); scene.add(glow);
+  const floor = new T.Mesh(new T.PlaneGeometry(24, 24), new T.ShadowMaterial({opacity:.5}));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -1.15; floor.receiveShadow = true; scene.add(floor);
 
-  let seed = 7;
+  // ---------- Textures procédurales ----------
+  const TW = 1024, TH = 666, NW = 512, NH = 333, PW = 4, PD = 2.6;
+  const mk = (w = TW, h = TH) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+  let seed = 11;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const fbm = (scale, oct, sd) => {
+    seed = sd;
+    const out = new Float32Array(NW * NH);
+    let amp = 1, tot = 0, f = scale;
+    for (let o = 0; o < oct && f >= 1; o++) {
+      const gw = Math.ceil(NW / f) + 2, gh = Math.ceil(NH / f) + 2, g = new Float32Array(gw * gh);
+      for (let i = 0; i < g.length; i++) g[i] = rnd();
+      for (let y = 0; y < NH; y++) {
+        const fy = y / f, y0 = fy | 0, ty = fy - y0, sy = ty * ty * (3 - 2 * ty);
+        for (let x = 0; x < NW; x++) {
+          const fx = x / f, x0 = fx | 0, tx = fx - x0, sx = tx * tx * (3 - 2 * tx), i = y0 * gw + x0;
+          const a = g[i] + (g[i + 1] - g[i]) * sx, b = g[i + gw] + (g[i + gw + 1] - g[i + gw]) * sx;
+          out[y * NW + x] += (a + (b - a) * sy) * amp;
+        }
+      }
+      tot += amp; amp *= .5; f /= 2;
+    }
+    for (let i = 0; i < out.length; i++) out[i] /= tot;
+    return out;
+  };
+  const n1 = fbm(64, 6, 3), n2 = fbm(12, 3, 9), n3 = fbm(140, 4, 21);
+
+  // Surface de base : couleur (relief ombré), et carte R = hauteur, G = rugosité, B = métal
+  const surface = (hf, tint, rough, metal) => {
+    const H = new Float32Array(NW * NH);
+    for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) H[y * NW + x] = hf(x, y, y * NW + x);
+    const [c1, x1] = mk(NW, NH), [c2, x2] = mk(NW, NH);
+    const a = x1.createImageData(NW, NH), b = x2.createImageData(NW, NH);
+    for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) {
+      const i = y * NW + x, p = i * 4, h = H[i];
+      const sh = (H[Math.min(NH - 1, y + 1) * NW + Math.max(0, x - 1)] - h) * 5;
+      const c = tint(x, y, h, i), k = 1 + Math.max(-.3, Math.min(.3, sh)) - (1 - h) * .18;
+      a.data[p] = c[0] * k; a.data[p + 1] = c[1] * k; a.data[p + 2] = c[2] * k; a.data[p + 3] = 255;
+      b.data[p] = h * 255; b.data[p + 1] = rough(i, h) * 255; b.data[p + 2] = metal * 255; b.data[p + 3] = 255;
+    }
+    x1.putImageData(a, 0, 0); x2.putImageData(b, 0, 0);
+    const [col, cx] = mk(); cx.imageSmoothingQuality = 'high'; cx.drawImage(c1, 0, 0, TW, TH);
+    return {col, cx, surf:c2, H};
+  };
 
   // Acier brossé
-  const g = cc.createLinearGradient(0, 0, TW, TH);
-  g.addColorStop(0, '#c9d0d8'); g.addColorStop(.5, '#9aa4af'); g.addColorStop(1, '#d6dce2');
-  cc.fillStyle = g; cc.fillRect(0, 0, TW, TH);
-  for (let i = 0; i < 1400; i++) {
-    cc.strokeStyle = `rgba(${rnd() < .5 ? '255,255,255' : '40,46,54'},${.05 + rnd() * .08})`;
-    const y = rnd() * TH; cc.beginPath(); cc.moveTo(0, y); cc.lineTo(TW, y + rnd() * 4 - 2); cc.stroke();
+  const rows = new Float32Array(NH); seed = 5; for (let y = 0; y < NH; y++) rows[y] = rnd();
+  const steel = surface((x, y, i) => .5 + rows[y] * .06 + n2[i] * .03,
+    (x, y, h, i) => { const v = 150 + rows[y] * 35 + n3[i] * 40; return [v, v + 6, v + 14]; },
+    i => .22 + n3[i] * .2 + rows[i / NW | 0] * .08, 1);
+  seed = 8;
+  for (let i = 0; i < 1600; i++) {
+    steel.cx.strokeStyle = `rgba(${rnd() < .5 ? '255,255,255' : '30,34,40'},${.03 + rnd() * .05})`;
+    const y = rnd() * TH, x = rnd() * TW * .6; steel.cx.beginPath(); steel.cx.moveTo(x, y); steel.cx.lineTo(x + 200 + rnd() * 500, y + rnd() * 2 - 1); steel.cx.stroke();
   }
 
   // Mur de briques
-  wc.fillStyle = '#b9ada0'; wc.fillRect(0, 0, TW, TH);
-  const bw = 96, bh = 40;
-  for (let r = 0; r * bh < TH; r++) for (let c = -1; c * bw < TW; c++) {
-    const x0 = c * bw + (r % 2 ? bw / 2 : 0), t = rnd();
-    wc.fillStyle = `rgb(${150 + t * 40 | 0},${70 + t * 25 | 0},${50 + t * 15 | 0})`;
-    wc.fillRect(x0 + 3, r * bh + 3, bw - 6, bh - 6);
-    wc.fillStyle = 'rgba(0,0,0,.12)'; wc.fillRect(x0 + 3, r * bh + bh - 9, bw - 6, 6);
-  }
+  const BW = 48, BH = 20;
+  const brick = surface((x, y, i) => {
+    const r = Math.floor(y / BH), ox = r % 2 ? BW / 2 : 0, c = Math.floor((x + ox) / BW);
+    const ex = Math.min((x + ox) - c * BW, (c + 1) * BW - (x + ox)), ey = Math.min(y - r * BH, (r + 1) * BH - y);
+    const e = Math.min(ex, ey);
+    return e < 1.6 ? .18 + n2[i] * .1 : .55 + ss(1.6, 4, e) * .3 + n2[i] * .1 + (n1[i] - .5) * .1;
+  }, (x, y, h, i) => {
+    if (h < .35) { const m = 150 + n2[i] * 40; return [m, m - 6, m - 16]; }
+    const r = Math.floor(y / BH), c = Math.floor((x + (r % 2 ? BW / 2 : 0)) / BW), t = hash(r, c), d = .78 + n2[i] * .35;
+    return [(150 + t * 50) * d, (68 + t * 22) * d, (48 + t * 14) * d];
+  }, (i, h) => .8 + n2[i] * .15, 0);
+
   // Pierre de taille d'un monument, avec frise sculptée
-  sc.fillStyle = '#a8977a'; sc.fillRect(0, 0, TW, TH);
-  for (let r = 0; r < 5; r++) for (let c = -1; c < 6; c++) {
-    const w = 220, h = 112, x0 = c * w + (r % 2 ? w / 2 : 0), y0 = 150 + r * h, t = rnd();
-    const gg = sc.createLinearGradient(x0, y0, x0 + w, y0 + h);
-    gg.addColorStop(0, `rgb(${200 + t * 18 | 0},${184 + t * 16 | 0},${150 + t * 14 | 0})`); gg.addColorStop(1, `rgb(${178 + t * 15 | 0},${162 + t * 12 | 0},${130 + t * 10 | 0})`);
-    sc.fillStyle = gg; sc.fillRect(x0 + 3, y0 + 3, w - 6, h - 6);
-  }
-  sc.fillStyle = '#e6d8bb'; sc.fillRect(0, 0, TW, 140);
-  sc.fillStyle = '#c9b892'; sc.fillRect(0, 118, TW, 22); sc.fillRect(0, 0, TW, 14);
-  for (let x = 30; x < TW; x += 80) {
-    sc.fillStyle = '#c4b28c'; sc.beginPath(); sc.arc(x, 66, 28, 0, 7); sc.fill();
-    sc.fillStyle = '#efe3c9'; sc.beginPath(); sc.arc(x - 4, 62, 18, 0, 7); sc.fill();
-    sc.fillStyle = '#d4c39f'; sc.beginPath(); sc.arc(x, 66, 7, 0, 7); sc.fill();
-  }
+  const SB = 110, SH = 56, S0 = 76;
+  const stone = surface((x, y, i) => {
+    const tool = (n1[i] - .5) * .14 + n2[i] * .06;
+    if (y < S0) {
+      if (y < 7) return .82 + tool;
+      if (y > 64) return .88 - (y - 64) * .02 + tool;
+      const cx = Math.round((x - 20) / 40) * 40 + 20, d = Math.hypot(x - cx, y - 36);
+      if (d < 16) { const k = Math.sqrt(1 - (d / 16) ** 2); return .45 + k * .35 - (d < 6 ? .12 * (1 - d / 6) : 0) + tool; }
+      return .45 + tool;
+    }
+    const yy = y - S0, r = Math.floor(yy / SH), ox = r % 2 ? SB / 2 : 0, c = Math.floor((x + ox) / SB);
+    const e = Math.min((x + ox) - c * SB, (c + 1) * SB - (x + ox), yy - r * SH, (r + 1) * SH - yy);
+    return .35 + ss(0, 4, e) * .45 + tool;
+  }, (x, y, h, i) => {
+    const r = Math.floor((y - S0) / SH), c = Math.floor((x + (r % 2 ? SB / 2 : 0)) / SB), t = y < S0 ? .6 : hash(r + 3, c), d = .82 + n1[i] * .3;
+    return [(196 + t * 22) * d, (182 + t * 18) * d, (150 + t * 12) * d];
+  }, (i, h) => .9, 0);
+
   // Sol en dalles de pierre
-  fc.fillStyle = '#5c5850'; fc.fillRect(0, 0, TW, TH);
-  for (let y = 0, row = 0; y < TH; row++) {
-    const h = 150 + rnd() * 90;
-    for (let x = -rnd() * 120; x < TW;) {
-      const w = 160 + rnd() * 160, t = rnd();
-      fc.fillStyle = `rgb(${178 + t * 40 | 0},${170 + t * 36 | 0},${155 + t * 30 | 0})`;
-      fc.fillRect(x + 5, y + 5, w - 10, h - 10);
-      fc.fillStyle = 'rgba(255,255,255,.08)'; fc.fillRect(x + 5, y + 5, w - 10, 8);
-      x += w;
-    }
-    y += h;
-  }
-  const crust = (soot, moss) => {
-    rc.globalCompositeOperation = 'source-over';
-    rc.clearRect(0, 0, TW, TH);
-    for (let i = 0; i < 2200; i++) {
-      const y = rnd() * TH, k = soot ? .35 + y / TH * .6 : .6;
-      rc.globalAlpha = (.2 + rnd() * .5) * k;
-      rc.fillStyle = soot ? ['#1c1a17', '#2b2823', '#3a352d'][i % 3] : ['#3d3328', '#4a4030', '#2e2a22'][i % 3];
-      rc.beginPath(); rc.arc(rnd() * TW, y, 4 + rnd() * 30, 0, 7); rc.fill();
-    }
-    if (soot) for (let i = 0; i < 40; i++) {
-      const x = rnd() * TW; rc.globalAlpha = .4 + rnd() * .3; rc.fillStyle = '#1c1a17';
-      rc.globalAlpha = .18 + rnd() * .2; rc.fillRect(x, 120 + rnd() * 60, 3 + rnd() * 6, 150 + rnd() * 380);
-    }
-    if (moss) for (let i = 0; i < 500; i++) {
-      rc.globalAlpha = .3 + rnd() * .5; rc.fillStyle = ['#4f6b2a', '#3d5521', '#66803a'][i % 3];
-      rc.beginPath(); rc.arc(rnd() * TW, rnd() * TH, 3 + rnd() * 16, 0, 7); rc.fill();
-    }
-    rc.globalAlpha = 1;
+  const fRows = [0, 96, 190, 262, NH + 1], fOff = [0, 37, 81, 12];
+  const flag = (x, y) => {
+    let r = 0; while (y >= fRows[r + 1]) r++;
+    const w = 90 + hash(r, 9) * 50, c = Math.floor((x + fOff[r]) / w);
+    const e = Math.min((x + fOff[r]) - c * w, (c + 1) * w - (x + fOff[r]), y - fRows[r], fRows[r + 1] - y);
+    return [r, c, e];
   };
-  const paintTag = () => {
-    rc.globalCompositeOperation = 'source-over';
-    rc.clearRect(0, 0, TW, TH);
-    rc.lineCap = rc.lineJoin = 'round';
-    const blob = (col, w, pts) => { rc.strokeStyle = col; rc.lineWidth = w; rc.beginPath(); rc.moveTo(pts[0], pts[1]);
-      for (let i = 2; i < pts.length; i += 4) rc.quadraticCurveTo(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]); rc.stroke(); };
+  const floorS = surface((x, y, i) => {
+    const f = flag(x, y);
+    return f[2] < 2.2 ? .15 + n2[i] * .1 : .5 + ss(2.2, 6, f[2]) * .3 + (n1[i] - .5) * .2 + hash(f[0], f[1]) * .05;
+  }, (x, y, h, i) => {
+    if (h < .3) return [70, 66, 58];
+    const f = flag(x, y), t = hash(f[0] + 7, f[1]), d = .8 + n1[i] * .3 + n2[i] * .1;
+    return [(160 + t * 50) * d, (152 + t * 44) * d, (136 + t * 36) * d];
+  }, (i, h) => .85, 0);
+
+  // Couches de saleté : couleur (pleine résolution) + masque matière (R relief, G rugosité, B = 0)
+  const [dc, dcx] = mk(), [dm, dmx] = mk(NW, NH), [tc, tx] = mk(NW, NH);
+  const dirt = fn => {
+    const a = tx.createImageData(NW, NH), m = dmx.createImageData(NW, NH);
+    for (let y = 0; y < NH; y++) for (let x = 0; x < NW; x++) {
+      const i = y * NW + x, p = i * 4, c = fn(x, y, i);
+      if (!c) continue;
+      a.data[p] = c[0]; a.data[p + 1] = c[1]; a.data[p + 2] = c[2]; a.data[p + 3] = c[3];
+      m.data[p] = c[4]; m.data[p + 1] = c[5]; m.data[p + 2] = 0; m.data[p + 3] = c[3];
+    }
+    tx.putImageData(a, 0, 0);
+    dcx.globalCompositeOperation = 'source-over'; dcx.clearRect(0, 0, TW, TH); dcx.drawImage(tc, 0, 0, TW, TH);
+    dmx.putImageData(m, 0, 0);
+  };
+  const rustDirt = () => {
+    dirt((x, y, i) => {
+      const t = n1[i], s = n2[i], pit = s > .72;
+      const r = pit ? 38 : t < .45 ? 62 + t * 70 : 94 + (t - .45) * 150;
+      const g = pit ? 20 : t < .45 ? 32 + t * 30 : 46 + (t - .45) * 62;
+      const b = pit ? 12 : 18 + t * 16;
+      return [r * (.85 + s * .3), g * (.85 + s * .3), b, 255, 120 + t * 135, 245];
+    });
+    seed = 31;
+    for (let i = 0; i < 500; i++) { dcx.fillStyle = `rgba(40,18,8,${.3 + rnd() * .5})`; dcx.beginPath(); dcx.arc(rnd() * TW, rnd() * TH, .8 + rnd() * 2.5, 0, 7); dcx.fill(); }
+  };
+  const tagPath = (c, k, solid) => {
+    c.save(); c.scale(k, k); c.lineCap = c.lineJoin = 'round';
+    const blob = (col, w, pts) => { c.strokeStyle = solid || col; c.lineWidth = w; c.beginPath(); c.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 4) c.quadraticCurveTo(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]); c.stroke(); };
     const P = [90, 470, 200, 120, 330, 380, 430, 600, 520, 300, 600, 90, 720, 330, 820, 560, 940, 200];
-    blob('#1b1b1f', 70, P); blob('#e0115f', 50, P);
-    blob('#34d1bf', 26, [120, 230, 300, 160, 480, 240, 640, 320, 820, 250, 900, 230, 960, 300]);
-    rc.font = '900 150px Impact, "Arial Black", sans-serif'; rc.textAlign = 'center';
-    rc.lineWidth = 14; rc.strokeStyle = '#1b1b1f'; rc.strokeText('ZEK', TW / 2, 400);
-    rc.fillStyle = '#f5d000'; rc.fillText('ZEK', TW / 2, 400);
-    rc.fillStyle = '#e0115f';
-    for (let i = 0; i < 14; i++) { const x = 150 + rnd() * 700; rc.fillRect(x, 380 + rnd() * 120, 6, 40 + rnd() * 90); }
+    blob('#121214', 74, P); blob('#d81160', 52, P);
+    blob('#121214', 34, [120, 230, 300, 160, 480, 240, 640, 320, 820, 250, 900, 230, 960, 300]);
+    blob('#2fc4b2', 24, [120, 230, 300, 160, 480, 240, 640, 320, 820, 250, 900, 230, 960, 300]);
+    c.font = '900 150px Impact, "Arial Black", sans-serif'; c.textAlign = 'center';
+    c.lineWidth = 16; c.strokeStyle = solid || '#121214'; c.strokeText('ZEK', TW / 2, 400);
+    c.fillStyle = solid || '#f2c800'; c.fillText('ZEK', TW / 2, 400);
+    seed = 41; c.fillStyle = solid || '#d81160';
+    for (let i = 0; i < 16; i++) { const x = 150 + rnd() * 700, y = 380 + rnd() * 120, h = 40 + rnd() * 100; c.fillRect(x, y, 5, h); c.beginPath(); c.arc(x + 2.5, y + h, 4, 0, 7); c.fill(); }
+    for (let i = 0; i < 2500; i++) { c.globalAlpha = .25; c.fillStyle = solid || (i % 2 ? '#d81160' : '#2fc4b2'); c.fillRect(80 + rnd() * 880, 60 + rnd() * 560, 2, 2); }
+    c.restore(); c.globalAlpha = 1;
   };
-  const paintRust = () => {
-    rc.globalCompositeOperation = 'source-over';
-    rc.fillStyle = '#6a3519'; rc.fillRect(0, 0, TW, TH);
-    const cols = ['#8a4a24', '#a3582a', '#4e2610', '#b8692f', '#5d3a22', '#7a3e1d'];
-    for (let i = 0; i < 2600; i++) {
-      rc.fillStyle = cols[i % cols.length]; rc.globalAlpha = .15 + rnd() * .5;
-      rc.beginPath(); rc.arc(rnd() * TW, rnd() * TH, 2 + rnd() * 26, 0, 7); rc.fill();
-    }
-    rc.globalAlpha = 1;
+  const tagDirt = () => {
+    dcx.globalCompositeOperation = 'source-over'; dcx.clearRect(0, 0, TW, TH);
+    dmx.globalCompositeOperation = 'source-over'; dmx.clearRect(0, 0, NW, NH);
+    tagPath(dcx, 1); tagPath(dmx, .5, 'rgb(170,110,0)');
+    // la peinture épouse la brique : plus sombre dans les joints
+    dcx.globalCompositeOperation = 'source-atop'; dcx.globalAlpha = .3; dcx.drawImage(brick.col, 0, 0); dcx.globalAlpha = 1;
+    dcx.globalCompositeOperation = 'source-over';
   };
-  paintRust();
+  seed = 51; const streak = new Float32Array(NW); { let v = .5; for (let x = 0; x < NW; x++) { v += (rnd() - .5) * .25; v = Math.max(0, Math.min(1, v)); streak[x] = v; } }
+  const sootDirt = () => dirt((x, y, i) => {
+    const c = n1[i] * .7 + (y / NH) * .35 + streak[x] * .35 + (y < S0 && stone.H[i] < .5 ? .2 : 0);
+    const a = ss(.5, .72, c); if (a <= 0) return null;
+    const d = .7 + n2[i] * .5;
+    return [36 * d, 33 * d, 29 * d, a * 255, 225, 250];
+  });
+  const grimeDirt = () => dirt((x, y, i) => {
+    const h = floorS.H[i];
+    if (h < .32 && n2[i] > .35) return [44 + n2[i] * 22, 60 + n2[i] * 24, 28, 255, 210, 255];
+    const a = .55 + n1[i] * .45, d = .8 + n2[i] * .4;
+    return [72 * d, 64 * d, 52 * d, a * 255, 170, 240];
+  });
 
-  const tex = new T.CanvasTexture(out);
-  tex.anisotropy = 4;
-  const plate = new T.Group();
-  const top = new T.Mesh(new T.PlaneGeometry(PW, PD), new T.MeshStandardMaterial({map:tex, metalness:.35, roughness:.5}));
-  top.rotation.x = -Math.PI / 2; top.position.y = .061;
-  const body = new T.Mesh(new T.BoxGeometry(PW, .12, PD), new T.MeshStandardMaterial({color:0x3a4048, metalness:.5, roughness:.6}));
-  plate.add(body, top); plate.rotation.order = 'YXZ'; scene.add(plate);
-
-  // Tête laser
-  const head = new T.Group();
-  const steel = new T.MeshStandardMaterial({color:0x2a2e34, metalness:.6, roughness:.35});
-  const can = new T.Mesh(new T.CylinderGeometry(.13, .13, .5, 24), steel); can.position.y = .25;
-  const nose = new T.Mesh(new T.CylinderGeometry(.06, .11, .16, 24), steel); nose.position.y = -.08;
-  const ring = new T.Mesh(new T.TorusGeometry(.135, .018, 8, 32), new T.MeshBasicMaterial({color:0xff5a1f}));
-  ring.rotation.x = Math.PI / 2; ring.position.y = .3;
-  head.add(can, nose, ring); plate.add(head);
-  const H0 = .75;
-  const beam = new T.Mesh(new T.CylinderGeometry(.012, .012, 1, 8),
-    new T.MeshBasicMaterial({color:0xffb38a, transparent:true, opacity:.9, blending:T.AdditiveBlending, depthWrite:false}));
-  const halo = new T.Mesh(new T.CylinderGeometry(.04, .04, 1, 12),
-    new T.MeshBasicMaterial({color:0xff5a1f, transparent:true, opacity:.35, blending:T.AdditiveBlending, depthWrite:false}));
-  plate.add(beam, halo);
-
-  // Étincelles
-  const N = 220, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N);
-  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(pos, 3));
-  const sparks = new T.Points(sg, new T.PointsMaterial({color:0xffa060, size:.035, transparent:true, opacity:.95, blending:T.AdditiveBlending, depthWrite:false}));
-  plate.add(sparks);
-  for (let i = 0; i < N; i++) { life[i] = 0; pos[i * 3 + 1] = -9; }
-
-  const what = document.getElementById('what');
   const modes = [
-    {name:'Rouille sur acier', base:clean, dirty:paintRust, tilt:0, yaw:0, body:0x3a4048},
-    {name:'Graffiti sur mur de briques', base:wall, dirty:paintTag, tilt:.85, yaw:.6, body:0x6b3b2c},
-    {name:'Monument en pierre ancienne', base:stone, dirty:() => crust(true, false), tilt:.85, yaw:-.6, body:0x8f7f62},
-    {name:'Sol en dalles de pierre', base:floor, dirty:() => crust(false, true), tilt:0, yaw:0, body:0x4a4740}
+    {name:'Rouille sur acier', base:steel, dirty:rustDirt, tilt:0, yaw:0, th:.1, side:[0x5a6068, 1, .4], bump:.006, smoke:0x6a5a50},
+    {name:'Graffiti sur mur de briques', base:brick, dirty:tagDirt, tilt:.85, yaw:.6, th:.34, side:[0x7a4030, 0, .9], bump:.03, smoke:0x8a8a8a},
+    {name:'Monument en pierre ancienne', base:stone, dirty:sootDirt, tilt:.85, yaw:-.6, th:.4, side:[0x5e5444, 0, .9], bump:.035, smoke:0x9a948a},
+    {name:'Sol en dalles de pierre', base:floorS, dirty:grimeDirt, tilt:0, yaw:0, th:.18, side:[0x34312c, 0, .9], bump:.03, smoke:0x8c877d}
   ];
-  let mode = 0, tilt = 0, yaw = 0;
-  // Parcours de décapage : balayage en zigzag
-  let lineZ = 0, dir = 1, x = -PW / 2, pause = 0, done = 0;
-  const LINE = .1, SPEED = 2.6;
-  const total = Math.ceil(PD / LINE);
-  const burn = (px, pz) => {
-    const u = (px + PW / 2) / PW * TW, v = (pz + PD / 2) / PD * TH;
-    rc.globalCompositeOperation = 'destination-out';
-    const r = LINE / PD * TH * 1.1;
-    const gr = rc.createRadialGradient(u, v, 0, u, v, r);
-    gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.7, 'rgba(0,0,0,.95)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-    rc.fillStyle = gr; rc.beginPath(); rc.arc(u, v, r, 0, 7); rc.fill();
-    return [u, v];
-  };
-  const compose = (u, v, on) => {
-    oc.globalCompositeOperation = 'source-over';
-    oc.drawImage(modes[mode].base, 0, 0); oc.drawImage(rust, 0, 0);
-    if (on) {
-      const gr = oc.createRadialGradient(u, v, 0, u, v, 46);
-      gr.addColorStop(0, 'rgba(255,240,220,.95)'); gr.addColorStop(.3, 'rgba(255,110,40,.55)'); gr.addColorStop(1, 'rgba(255,90,31,0)');
-      oc.globalCompositeOperation = 'lighter'; oc.fillStyle = gr; oc.fillRect(u - 46, v - 46, 92, 92);
-    }
-    tex.needsUpdate = true;
-  };
 
+  // ---------- Objets ----------
+  const [oc, ox] = mk(), [sc, sx] = mk(NW, NH), [ec, ex] = mk(NW, NH);
+  const tCol = new T.CanvasTexture(oc), tS = new T.CanvasTexture(sc), tE = new T.CanvasTexture(ec);
+  tCol.encoding = tE.encoding = T.sRGBEncoding;
+  tCol.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const topMat = new T.MeshStandardMaterial({map:tCol, bumpMap:tS, roughnessMap:tS, metalnessMap:tS, roughness:1, metalness:1, emissiveMap:tE, emissive:0xffffff, emissiveIntensity:.9});
+  const plate = new T.Group(); plate.rotation.order = 'YXZ'; scene.add(plate);
+  const top = new T.Mesh(new T.PlaneGeometry(PW, PD), topMat); top.rotation.x = -Math.PI / 2; top.receiveShadow = true;
+  const sideMat = new T.MeshStandardMaterial({color:0x5a6068});
+  const body = new T.Mesh(new T.BoxGeometry(PW, 1, PD), sideMat); body.castShadow = body.receiveShadow = true;
+  plate.add(body, top);
+
+  // Tête de nettoyage laser (pistolet)
+  const head = new T.Group();
+  const M = (o) => new T.MeshStandardMaterial(o);
+  const dark = M({color:0x1c1f24, metalness:.55, roughness:.38}), alu = M({color:0xc4cad1, metalness:1, roughness:.26});
+  const copper = M({color:0xc27a45, metalness:1, roughness:.22}), rubber = M({color:0x0a0a0b, roughness:.7, envMapIntensity:.4});
+  const orange = M({color:0xff5a1f, roughness:.45, emissive:0xff5a1f, emissiveIntensity:.25});
+  const part = (geo, mat, y, rx, rz, x) => { const m = new T.Mesh(geo, mat); m.position.set(x || 0, y, 0); m.rotation.set(rx || 0, 0, rz || 0); m.castShadow = true; head.add(m); return m; };
+  const C = (a, b, h, s) => new T.CylinderGeometry(a, b, h, s || 40);
+  part(C(.046, .022, .1), copper, .05);
+  part(C(.016, .016, .006), M({color:0xffffff, emissive:0xffb08a, emissiveIntensity:1.5}), .0);
+  part(C(.068, .058, .05), alu, .125);
+  part(C(.086, .086, .32), dark, .31);
+  part(C(.088, .088, .028), orange, .21);
+  for (let k = 0; k < 4; k++) part(new T.TorusGeometry(.088, .006, 8, 40), alu, .33 + k * .028, Math.PI / 2);
+  part(C(.072, .086, .05), alu, .495);
+  part(C(.036, .042, .3), rubber, .32, 0, -1.05, .2);
+  part(new T.BoxGeometry(.03, .06, .04), orange, .26, 0, -.3, .1);
+  const cable = new T.CatmullRomCurve3([[0, .52, 0], [0, .72, -.1], [.05, .95, -.55], [.15, 1.05, -1.4], [.3, 1.1, -2.6]].map(p => new T.Vector3(...p)));
+  const cab = new T.Mesh(new T.TubeGeometry(cable, 60, .022, 10), rubber); cab.castShadow = true; head.add(cab);
+  plate.add(head);
+
+  // Faisceau balayé, ligne de plasma et halo
+  const LINE = .26, STAND = .2;
+  const fanG = new T.BufferGeometry(); fanG.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3));
+  const add = (o) => Object.assign({transparent:true, blending:T.AdditiveBlending, depthWrite:false}, o);
+  const fan = new T.Mesh(fanG, new T.MeshBasicMaterial(add({color:0xff6a2a, opacity:.18, side:T.DoubleSide}))); plate.add(fan);
+  const lineM = new T.Mesh(new T.PlaneGeometry(.018, LINE), new T.MeshBasicMaterial(add({color:0xffd6b0, opacity:.95}))); lineM.rotation.x = -Math.PI / 2; plate.add(lineM);
+  const [gc, gx] = mk(128, 128);
+  const gg = gx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gg.addColorStop(0, 'rgba(255,255,255,1)'); gg.addColorStop(.15, 'rgba(255,220,180,.8)'); gg.addColorStop(.45, 'rgba(255,110,40,.25)'); gg.addColorStop(1, 'rgba(255,90,30,0)');
+  gx.fillStyle = gg; gx.fillRect(0, 0, 128, 128);
+  const gTex = new T.CanvasTexture(gc);
+  const halo = new T.Sprite(new T.SpriteMaterial(add({map:gTex, color:0xffffff}))); plate.add(halo);
+  const dot = new T.Sprite(new T.SpriteMaterial(add({map:gTex, color:0xfff0e0}))); dot.scale.set(.12, .12, 1); plate.add(dot);
+
+  // Étincelles en traînées
+  const N = 160, sp = new Float32Array(N * 3), sv = new Float32Array(N * 3), sl = new Float32Array(N);
+  const lp = new Float32Array(N * 6), lc = new Float32Array(N * 6);
+  const sG = new T.BufferGeometry();
+  sG.setAttribute('position', new T.BufferAttribute(lp, 3)); sG.setAttribute('color', new T.BufferAttribute(lc, 3));
+  const sparks = new T.LineSegments(sG, new T.LineBasicMaterial(add({vertexColors:true}))); sparks.frustumCulled = false; plate.add(sparks);
+
+  // Fumée
+  const [kc, kx] = mk(128, 128);
+  seed = 61;
+  for (let i = 0; i < 40; i++) { const x = 34 + rnd() * 60, y = 34 + rnd() * 60, r = 14 + rnd() * 26, g2 = kx.createRadialGradient(x, y, 0, x, y, r);
+    g2.addColorStop(0, 'rgba(255,255,255,.12)'); g2.addColorStop(1, 'rgba(255,255,255,0)'); kx.fillStyle = g2; kx.fillRect(0, 0, 128, 128); }
+  const kTex = new T.CanvasTexture(kc);
+  const puffs = [];
+  for (let i = 0; i < 30; i++) {
+    const s = new T.Sprite(new T.SpriteMaterial({map:kTex, color:0x8a8a8a, transparent:true, opacity:0, depthWrite:false}));
+    s.userData = {life:0, v:new T.Vector3()}; s.visible = false; plate.add(s); puffs.push(s);
+  }
+
+  // ---------- Parcours ----------
+  const total = Math.round(PD / LINE);
+  let mode = 0, tilt = 0, yaw = 0, sy = .05, row = 0, dir = 1, x = -PW / 2, pause = 0, done = 0, puffT = 0;
+  const SPEED = 1.15;
+  const apply = i => {
+    const m = modes[i];
+    sy = m.th / 2; body.scale.y = m.th; top.position.y = sy + .001;
+    sideMat.color.setHex(m.side[0]); sideMat.metalness = m.side[1]; sideMat.roughness = m.side[2];
+    topMat.bumpScale = m.bump; what.textContent = m.name;
+    for (const p of puffs) p.material.color.setHex(m.smoke);
+    m.dirty(); ex.globalCompositeOperation = 'source-over'; ex.fillStyle = '#000'; ex.fillRect(0, 0, NW, NH);
+  };
+  const dab = (c, u, v, r, col) => {
+    const g = c.createRadialGradient(u, v, 0, u, v, r);
+    g.addColorStop(0, col || 'rgba(0,0,0,1)'); g.addColorStop(.55, col ? 'rgba(255,90,20,.25)' : 'rgba(0,0,0,.92)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(u, v, r, 0, 7); c.fill();
+  };
+  const SW = LINE / PD * TH;
+  const burn = (px, pz) => {
+    const u = (px + PW / 2) / PW * TW, v0 = (pz + PD / 2) / PD * TH;
+    dcx.globalCompositeOperation = dmx.globalCompositeOperation = 'destination-out';
+    for (let k = 0; k < 7; k++) {
+      const v = v0 + (k / 6 - .5) * SW * .82 + (rnd() - .5) * 5, r = SW * .2 * (.8 + rnd() * .5);
+      dab(dcx, u, v, r); dab(dmx, u / 2, v / 2, r / 2);
+    }
+    ex.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 3; k++) dab(ex, u / 2, (v0 + (k - 1) * SW * .3) / 2, SW * .22, 'rgba(255,140,60,.28)');
+  };
+  const compose = () => {
+    const b = modes[mode].base;
+    ox.drawImage(b.col, 0, 0); ox.drawImage(dc, 0, 0);
+    sx.drawImage(b.surf, 0, 0); sx.drawImage(dm, 0, 0);
+    tCol.needsUpdate = tS.needsUpdate = tE.needsUpdate = true;
+  };
   const step = dt => {
+    ex.globalCompositeOperation = 'source-over'; ex.fillStyle = `rgba(0,0,0,${Math.min(1, dt * 3)})`; ex.fillRect(0, 0, NW, NH);
     if (pause > 0) {
       pause -= dt;
-      if (pause <= 0) { mode = (mode + 1) % modes.length; const m = modes[mode]; m.dirty(); what.textContent = m.name; body.material.color.setHex(m.body); lineZ = 0; dir = 1; x = -PW / 2; done = 0; }
+      if (pause <= 0) { mode = (mode + 1) % modes.length; apply(mode); row = 0; dir = 1; x = -PW / 2; done = 0; }
       return null;
     }
-    const z = -PD / 2 + LINE / 2 + lineZ * LINE;
-    let uv = null;
-    const sub = 6;
-    for (let k = 0; k < sub; k++) { x += dir * SPEED * dt / sub; uv = burn(x, z); }
+    const z = -PD / 2 + LINE / 2 + row * LINE;
+    for (let k = 0; k < 4; k++) { x += dir * SPEED * dt / 4; burn(x, z); }
     if (x > PW / 2 || x < -PW / 2) {
-      x = Math.max(-PW / 2, Math.min(PW / 2, x)); dir *= -1; lineZ++; done = lineZ;
-      if (lineZ >= total) pause = 2.2;
+      x = Math.max(-PW / 2, Math.min(PW / 2, x)); dir *= -1; row++; done = row;
+      if (row >= total) pause = 2.4;
     }
-    return {x, z, uv};
+    return {x, z};
   };
-
   const place = (p, t) => {
-    const on = !!p;
-    head.position.set(p ? p.x : 0, H0, p ? p.z : 0);
-    beam.visible = halo.visible = on; glow.intensity = on ? 2 + Math.sin(t * 40) * .4 : 0;
+    const on = !!p, wob = Math.sin(t * 3.1) * .004;
+    head.position.set(p ? p.x : 0, sy + STAND + wob, p ? p.z : 0);
+    head.rotation.z = p ? -dir * .05 : 0;
+    fan.visible = lineM.visible = halo.visible = dot.visible = on;
+    glow.intensity = on ? 2.6 + Math.sin(t * 47) * .6 + Math.sin(t * 13) * .3 : 0;
     if (on) {
-      const len = H0 - .14 - .061;
-      for (const b of [beam, halo]) { b.scale.y = len; b.position.set(p.x, .061 + len / 2, p.z); }
-      halo.material.opacity = .28 + Math.sin(t * 55) * .08;
-      const w = new T.Vector3(p.x, .1, p.z); plate.localToWorld(w); glow.position.copy(w);
+      const a = fanG.attributes.position.array, ys = sy + .004, yt = sy + STAND + wob;
+      a.set([p.x, yt, p.z, p.x, ys, p.z - LINE / 2, p.x, ys, p.z + LINE / 2]); fanG.attributes.position.needsUpdate = true;
+      fan.material.opacity = .12 + Math.sin(t * 61) * .04;
+      lineM.position.set(p.x, sy + .003, p.z); lineM.material.opacity = .7 + Math.sin(t * 90) * .25;
+      const hs = .5 + Math.sin(t * 53) * .06 + Math.sin(t * 17) * .05;
+      halo.position.set(p.x, sy + .03, p.z); halo.scale.set(hs, hs, 1);
+      dot.position.set(p.x, sy + .02, p.z + Math.sin(t * 70) * LINE * .45);
+      const w = new T.Vector3(p.x, sy + .12, p.z); plate.localToWorld(w); glow.position.copy(w);
     }
     pct.textContent = Math.min(100, Math.round(done / total * 100)) + ' %';
-    return on;
   };
-
-  const spark = (p, dt) => {
+  const effects = (p, dt) => {
+    const gy = -6 * Math.cos(tilt), gz = 6 * Math.sin(tilt);
     for (let i = 0; i < N; i++) {
-      const j = i * 3;
-      if (life[i] <= 0) {
-        if (p && rnd() < .35) {
-          life[i] = .3 + rnd() * .5;
-          pos[j] = p.x; pos[j + 1] = .07; pos[j + 2] = p.z;
-          const a = rnd() * 6.28, s = .6 + rnd() * 1.6;
-          vel[j] = Math.cos(a) * s - dir * .6; vel[j + 1] = 1 + rnd() * 2; vel[j + 2] = Math.sin(a) * s;
-        } else { pos[j + 1] = -9; continue; }
+      const j = i * 3, q = i * 6;
+      if (sl[i] <= 0) {
+        if (p && rnd() < .3) {
+          sl[i] = .25 + rnd() * .5;
+          sp[j] = p.x; sp[j + 1] = sy + .01; sp[j + 2] = p.z + (rnd() - .5) * LINE;
+          const a = rnd() * 6.28, s = .5 + rnd() * 1.8;
+          sv[j] = Math.cos(a) * s - dir * .8; sv[j + 1] = .8 + rnd() * 2.2; sv[j + 2] = Math.sin(a) * s;
+        } else { lc.fill(0, q, q + 6); continue; }
       }
-      life[i] -= dt; vel[j + 1] -= 6 * Math.cos(tilt) * dt; vel[j + 2] += 6 * Math.sin(tilt) * dt;
-      pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt;
-      if (pos[j + 1] < .065) { pos[j + 1] = .065; vel[j + 1] *= -.3; }
+      sl[i] -= dt; sv[j + 1] += gy * dt; sv[j + 2] += gz * dt;
+      sp[j] += sv[j] * dt; sp[j + 1] += sv[j + 1] * dt; sp[j + 2] += sv[j + 2] * dt;
+      if (sp[j + 1] < sy + .005) { sp[j + 1] = sy + .005; sv[j + 1] *= -.35; sv[j] *= .6; sv[j + 2] *= .6; }
+      const k = Math.max(0, sl[i] * 1.6);
+      lp[q] = sp[j]; lp[q + 1] = sp[j + 1]; lp[q + 2] = sp[j + 2];
+      lp[q + 3] = sp[j] - sv[j] * .035; lp[q + 4] = sp[j + 1] - sv[j + 1] * .035; lp[q + 5] = sp[j + 2] - sv[j + 2] * .035;
+      lc[q] = k; lc[q + 1] = .82 * k; lc[q + 2] = .5 * k; lc[q + 3] = .6 * k; lc[q + 4] = .18 * k; lc[q + 5] = 0;
     }
-    sg.attributes.position.needsUpdate = true;
+    sG.attributes.position.needsUpdate = sG.attributes.color.needsUpdate = true;
+    puffT -= dt;
+    for (const s of puffs) {
+      const u = s.userData;
+      if (u.life <= 0 && p && puffT <= 0) {
+        puffT = .07; u.life = u.max = 1.4 + rnd() * .8; s.visible = true;
+        s.position.set(p.x + (rnd() - .5) * .05, sy + .05, p.z + (rnd() - .5) * LINE);
+        u.v.set((rnd() - .5) * .15 - dir * .1, .35 + rnd() * .25, (rnd() - .5) * .15);
+        s.material.rotation = rnd() * 6.28;
+      }
+      if (u.life > 0) {
+        u.life -= dt; const k = 1 - u.life / u.max;
+        s.position.addScaledVector(u.v, dt); u.v.multiplyScalar(1 - dt * .4);
+        const sc2 = .12 + k * .7; s.scale.set(sc2, sc2, 1);
+        s.material.opacity = Math.sin(Math.min(1, k * 1.2) * Math.PI) * .32;
+        if (u.life <= 0) s.visible = false;
+      }
+    }
   };
 
   const size = () => {
     const w = fig.clientWidth, h = fig.clientHeight;
     renderer.setSize(w, h, false); cam.aspect = w / h;
     const narrow = w / h < 1.2;
-    cam.position.set(0, narrow ? 4.4 : 3.1, narrow ? 5.6 : 4.3);
+    cam.position.set(0, narrow ? 4.6 : 3.2, narrow ? 6 : 4.6);
     cam.lookAt(0, -.05, 0); cam.updateProjectionMatrix();
   };
   const ro = new ResizeObserver(size); ro.observe(fig); size();
+  apply(0);
 
   if (still) {
-    for (let i = 0; i < 2000 && lineZ < total / 2; i++) step(.02);
-    plate.rotation.set(.05, -.25, 0);
-    const p = {x, z:-PD / 2 + LINE / 2 + lineZ * LINE, uv:burn(x, -PD / 2 + LINE / 2 + lineZ * LINE)};
-    compose(p.uv[0], p.uv[1], true); place(p, 0); spark(null, 0);
+    let p = null;
+    for (let i = 0; i < 4000 && row < total / 2; i++) p = step(.02);
+    ex.fillStyle = '#000'; ex.fillRect(0, 0, NW, NH); burn(p.x, p.z);
+    plate.rotation.set(.04, -.25, 0); compose(); place(p, 0);
     renderer.render(scene, cam);
-    new ResizeObserver(() => renderer.render(scene, cam)).observe(fig);
+    const ro2 = new ResizeObserver(() => renderer.render(scene, cam)); ro2.observe(fig);
   } else {
     let last = performance.now(), t = 0, seen = true;
     const io = new IntersectionObserver(e => { seen = e[0].isIntersecting; }); io.observe(fig);
@@ -523,11 +687,10 @@ if (window.THREE) {
       if (!seen || document.hidden) return;
       t += dt;
       const p = step(dt);
-      compose(p ? p.uv[0] : 0, p ? p.uv[1] : 0, !!p);
-      place(p, t); spark(p, dt);
-      tilt += (modes[mode].tilt - tilt) * Math.min(1, dt * 2.5);
-      yaw += (modes[mode].yaw - yaw) * Math.min(1, dt * 2.5);
-      plate.rotation.y = yaw + Math.sin(t * .25) * (modes[mode].tilt ? .12 : .35) - .1;
+      compose(); place(p, t); effects(p, dt);
+      const m = modes[mode], e = Math.min(1, dt * 2.5);
+      tilt += (m.tilt - tilt) * e; yaw += (m.yaw - yaw) * e;
+      plate.rotation.y = yaw + Math.sin(t * .25) * (m.tilt ? .12 : .3) - .1;
       plate.rotation.x = tilt + .04 + Math.sin(t * .18) * .03;
       renderer.render(scene, cam);
     };
