@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Éclat Laser Décapage</title>
+<meta name="description" content="Décapage laser de la rouille, de la peinture et des dépôts. Sans produit chimique, sans abrasif, en toute sécurité.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion : vitrine d'artisan technique, sobre, sûre, précise
+   IDEA une plaque d'acier rouillée qu'un faisceau laser remet à nu, ligne par ligne
+   PICTURE scène 3D en mouvement : tête laser, faisceau, étincelles, métal propre qui apparaît
+   COLOUR fond noir acier, encre blanc chaud, orange laser comme seul accent, gris acier en soutien
+   TYPE Sofia Sans Condensed 800 (titres) + Instrument Sans (texte)
+   LAYOUT titre en haut, scène 3D pleine largeur dessous ; sur téléphone : titre, scène, boutons */
+:root{color-scheme:dark;--bg:#0c0d0f;--bg2:#141619;--panel:#1a1d21;--line:#2a2e34;--ink:#f3efe9;--mute:#a9adb3;--laser:#ff5a1f;--laser2:#ffb38a;--steel:#7d8794}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Sofia Sans Condensed","Arial Narrow",sans-serif;font-weight:800;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,6.4vw,76px)}
+h2{font-size:clamp(32px,4vw,48px)}
+h3{font-size:24px;font-weight:700}
+p{margin:0}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(48px,6vw,96px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:8px;font-weight:600;text-decoration:none;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px;cursor:pointer;transition:background .2s,border-color .2s}
+.btn:hover{border-color:var(--steel)}
+.btn.main{background:var(--laser);border-color:var(--laser);color:#140700}
+.btn.main:hover{background:#ff7340}
+.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,nav a:focus-visible{outline:2px solid var(--laser2);outline-offset:3px}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:16px 28px;flex-wrap:wrap;padding:12px max(5vw,16px);max-width:1240px;margin:0 auto}
+.logo{display:flex;align-items:center;gap:10px;font-family:"Sofia Sans Condensed",sans-serif;font-weight:800;font-size:24px;text-decoration:none}
+.logo svg{width:28px;height:28px}
+.nav nav{display:flex;gap:4px 22px;flex-wrap:wrap;margin-left:auto}
+.nav nav a{text-decoration:none;color:var(--mute);padding:10px 0}
+.nav nav a:hover{color:var(--ink)}
+.nav .btn{min-height:42px}
+.hero{padding-bottom:0}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 56px;align-items:end}
+.top p{color:var(--mute);font-size:17px;max-width:46ch}
+.hero .h1 em{font-style:normal;color:var(--laser)}
+.acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:22px}
+.fig{position:relative;height:clamp(320px,52vw,560px);margin-top:clamp(28px,4vw,48px);border-radius:14px;overflow:hidden;background:radial-gradient(120% 90% at 50% 10%,#1d2126 0%,#0c0d0f 70%)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;left:16px;bottom:16px;display:flex;gap:8px;flex-wrap:wrap}
+.tag span{background:rgba(12,13,15,.78);border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:14px;color:var(--mute)}
+.tag b{color:var(--laser2);font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);margin-top:clamp(28px,4vw,48px)}
+.facts div{padding:22px 20px 0 0}
+.facts strong{display:block;font-family:"Sofia Sans Condensed",sans-serif;font-size:28px;font-weight:800}
+.facts span{color:var(--mute);font-size:15px}
+.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 56px;align-items:end;margin-bottom:40px}
+.head p{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.card svg{width:44px;height:44px}
+.card p{color:var(--mute);font-size:15.5px}
+.alt{background:var(--bg2);border-block:1px solid var(--line)}
+.safe{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:40px 64px;align-items:start}
+.safe .intro p{color:var(--mute);margin-top:16px}
+.shield{margin-top:28px;width:100%;max-width:360px;height:auto}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.list li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:16px;padding:20px 0;border-top:1px solid var(--line)}
+.list li:last-child{border-bottom:1px solid var(--line)}
+.list i{width:44px;height:44px;border-radius:10px;background:color-mix(in srgb,var(--laser) 14%,transparent);display:grid;place-items:center;font-style:normal;color:var(--laser);font-weight:700}
+.list h3{font-size:21px;margin-bottom:4px}
+.list p{color:var(--mute);font-size:15.5px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;counter-reset:s}
+.step{position:relative;padding-top:28px;border-top:2px solid var(--line)}
+.step::before{counter-increment:s;content:counter(s);position:absolute;top:-17px;left:0;width:32px;height:32px;border-radius:50%;background:var(--bg);border:2px solid var(--laser);color:var(--laser);display:grid;place-items:center;font-weight:700;font-size:14px}
+.step h3{font-size:22px;margin-bottom:8px}
+.step p{color:var(--mute);font-size:15.5px}
+.contact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:40px 64px}
+.contact .info p{color:var(--mute);margin-top:16px}
+.coords{margin-top:28px;display:grid;gap:14px}
+.coords div{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.coords dt{color:var(--mute);width:90px;flex:none}
+.coords dd{margin:0;font-weight:600;white-space:nowrap}
+form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(20px,3vw,32px);display:grid;gap:16px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+label{display:grid;gap:6px;font-size:14px;color:var(--mute)}
+input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 14px;width:100%}
+textarea{min-height:120px;resize:vertical}
+.ok{display:none;padding:14px 16px;border-radius:8px;background:color-mix(in srgb,var(--laser) 14%,transparent);color:var(--laser2)}
+.ok.on{display:block}
+.note{font-size:13px;color:var(--mute)}
+footer{border-top:1px solid var(--line);padding:32px max(5vw,16px);color:var(--mute);font-size:14px}
+footer .wrap{display:flex;gap:12px 32px;flex-wrap:wrap;justify-content:space-between}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:40px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.top,.head,.safe,.contact{grid-template-columns:minmax(0,1fr)}.nav nav{display:none}.shield{display:none}}
+@media(max-width:560px){.grid,.steps,.row{grid-template-columns:minmax(0,1fr)}.fig{height:340px}.nav .btn{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <a class="logo" href="#accueil" aria-label="Éclat Laser, accueil">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="20" width="26" height="8" rx="2" fill="#7d8794"/><rect x="3" y="20" width="12" height="8" rx="2" fill="#8a4a24"/><path d="M16 3v17" stroke="#ff5a1f" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="20" r="3.4" fill="#ffb38a"/></svg>
+      Éclat Laser
+    </a>
+    <nav aria-label="Menu principal">
+      <a href="#services">Services</a>
+      <a href="#securite">Sécurité</a>
+      <a href="#methode">Méthode</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="btn main" href="#contact">Demander un devis</a>
+  </div>
+</header>
+
+<main>
+<section class="band hero" id="accueil">
+  <div class="wrap">
+    <div class="top">
+      <h1 class="h1">Métal, pierre, brique : chaque surface retrouve son aspect d'origine, <em>sans rien abîmer</em></h1>
+      <div>
+        <p>Décapage laser de la rouille, de la peinture et des graffitis. Pas de sable, pas de produit chimique, pas d'eau. Une intervention précise, propre et encadrée par des règles de sécurité strictes.</p>
+        <div class="acts">
+          <a class="btn main" href="#contact">Demander un devis gratuit</a>
+          <a class="btn" href="#securite">Notre protocole de sécurité</a>
+        </div>
+      </div>
+    </div>
+    <div class="fig" id="fig" role="img" aria-label="Animation 3D : une tête laser décape une plaque d'acier rouillée, puis efface un graffiti sur un mur de briques, nettoie la pierre d'un monument ancien et un sol en dalles, ligne après ligne.">
+      <div class="tag"><span id="what">Rouille sur acier</span><span>Surface décapée : <b id="pct">0 %</b></span></div>
+    </div>
+    <div class="facts">
+      <div><strong>0 produit</strong><span>chimique ou solvant</span></div>
+      <div><strong>0 abrasif</strong><span>le support reste intact</span></div>
+      <div><strong>Au millimètre</strong><span>on traite seulement la zone voulue</span></div>
+      <div><strong>Peu de déchets</strong><span>fumées aspirées et filtrées</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="services">
+  <div class="wrap">
+    <div class="head">
+      <h2>Ce que le laser retire, et ce qu'il préserve</h2>
+      <p>Le faisceau vaporise la couche indésirable. Le support, lui, renvoie la lumière et reste intact. C'est ce qui rend le laser idéal pour les pièces fragiles ou de valeur.</p>
+    </div>
+    <div class="grid" id="cards"></div>
+  </div>
+</section>
+
+<section class="band alt" id="securite">
+  <div class="wrap safe">
+    <div class="intro">
+      <h2>La sécurité passe avant la vitesse</h2>
+      <p>Un laser de nettoyage est un outil puissant. Chaque chantier suit le même protocole, pour protéger nos opérateurs, vos équipes et votre matériel.</p>
+      <svg class="shield" viewBox="0 0 360 220" aria-hidden="true">
+        <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2e34"/><stop offset="1" stop-color="#16181b"/></linearGradient></defs>
+        <rect x="10" y="150" width="340" height="56" rx="6" fill="url(#g1)" stroke="#2a2e34"/>
+        <g stroke="#ff5a1f" stroke-width="3" stroke-dasharray="14 10"><path d="M30 140h300"/></g>
+        <path d="M180 18 236 40v46c0 34-24 56-56 66-32-10-56-32-56-66V40z" fill="#1a1d21" stroke="#ff5a1f" stroke-width="3"/>
+        <path d="m156 86 18 18 32-36" fill="none" stroke="#ffb38a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <text x="180" y="186" text-anchor="middle" fill="#a9adb3" font-size="14" font-family="Instrument Sans,sans-serif">Zone balisée pendant toute l'intervention</text>
+      </svg>
+    </div>
+    <ol class="list" id="safety"></ol>
+  </div>
+</section>
+
+<section class="band" id="methode">
+  <div class="wrap">
+    <div class="head">
+      <h2>Comment se déroule une intervention</h2>
+      <p>Pas de surprise : on vous dit ce qui sera fait, combien de temps cela prendra, et ce que cela coûtera avant de commencer.</p>
+    </div>
+    <div class="steps" id="steps"></div>
+  </div>
+</section>
+
+<section class="band alt" id="contact">
+  <div class="wrap contact">
+    <div class="info">
+      <h2>Parlez-nous de votre pièce</h2>
+      <p>Décrivez la surface et ce que vous voulez retirer. Une photo aide beaucoup. Nous répondons avec une estimation et, si besoin, un essai sur une petite zone.</p>
+      <dl class="coords">
+        <div><dt>Téléphone</dt><dd>01 23 45 67 89</dd></div>
+        <div><dt>E-mail</dt><dd>contact@eclat-laser.fr</dd></div>
+        <div><dt>Horaires</dt><dd>Lun. – ven., 8 h – 18 h</dd></div>
+      </dl>
+      <p class="note">Nom, téléphone et e-mail sont des exemples à remplacer.</p>
+    </div>
+    <form id="form" novalidate>
+      <div class="row">
+        <label for="f-name">Nom<input id="f-name" name="name" autocomplete="name" required></label>
+        <label for="f-mail">E-mail<input id="f-mail" name="email" type="email" autocomplete="email" required></label>
+      </div>
+      <div class="row">
+        <label for="f-tel">Téléphone<input id="f-tel" name="tel" type="tel" autocomplete="tel"></label>
+        <label for="f-type">Type de travail<select id="f-type" name="type"><option>Rouille</option><option>Peinture</option><option>Graffiti, tag</option><option>Graisse, calamine</option><option>Monument, pierre ancienne</option><option>Sol en pierre</option><option>Mur en briques</option><option>Moules industriels</option><option>Autre</option></select></label>
+      </div>
+      <label for="f-msg">Votre pièce ou votre chantier<textarea id="f-msg" name="msg" placeholder="Ex. : portail en fer forgé de 3 m, rouille sur toute la surface."></textarea></label>
+      <button class="btn main" type="submit">Envoyer ma demande</button>
+      <p class="ok" id="ok" role="status"></p>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="yr"></span> Éclat Laser (nom provisoire). Décapage laser professionnel.</span>
+    <span>Rouille · Peinture · Graffitis · Patrimoine</span>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const ico = {
+  rust:'<svg viewBox="0 0 44 44"><rect x="4" y="12" width="36" height="22" rx="4" fill="#7d8794"/><circle cx="14" cy="22" r="6" fill="#8a4a24"/><circle cx="26" cy="27" r="4" fill="#a3582a"/><circle cx="31" cy="18" r="3" fill="#6e3a1c"/></svg>',
+  paint:'<svg viewBox="0 0 44 44"><rect x="4" y="12" width="36" height="22" rx="4" fill="#7d8794"/><path d="M4 16a4 4 0 0 1 4-4h20v22H8a4 4 0 0 1-4-4z" fill="#3f6fb5"/><path d="M28 10v26" stroke="#ff5a1f" stroke-width="3"/></svg>',
+  tag:'<svg viewBox="0 0 44 44"><rect x="4" y="8" width="36" height="28" rx="3" fill="#8a4a34"/><path d="M4 22h36M16 8v14M28 22v14" stroke="#5a2e20" stroke-width="2"/><path d="M9 28c5-12 9 4 13-6s6 6 13-8" fill="none" stroke="#e0115f" stroke-width="4" stroke-linecap="round"/></svg>',
+  grease:'<svg viewBox="0 0 44 44"><rect x="4" y="12" width="36" height="22" rx="4" fill="#7d8794"/><path d="M8 30c4-8 8 2 12-6s8 4 12-4 4 6 4 6v4H8z" fill="#2b2b2b"/></svg>',
+  stone:'<svg viewBox="0 0 44 44"><rect x="4" y="8" width="16" height="12" rx="2" fill="#b9a98c"/><rect x="22" y="8" width="18" height="12" rx="2" fill="#4a4237"/><rect x="4" y="22" width="22" height="14" rx="2" fill="#4a4237"/><rect x="28" y="22" width="12" height="14" rx="2" fill="#b9a98c"/></svg>',
+  mold:'<svg viewBox="0 0 44 44"><rect x="6" y="10" width="32" height="26" rx="4" fill="#7d8794"/><rect x="13" y="17" width="18" height="12" rx="3" fill="#2a2e34"/><path d="M16 23h12" stroke="#ffb38a" stroke-width="3" stroke-linecap="round"/></svg>',
+  car:'<svg viewBox="0 0 44 44"><path d="M6 28l4-10h24l4 10v6H6z" fill="#7d8794"/><path d="M10 18h12v10H8z" fill="#8a4a24"/><circle cx="13" cy="34" r="4" fill="#2a2e34"/><circle cx="31" cy="34" r="4" fill="#2a2e34"/></svg>'
+};
+const services = [
+  ['rust','Rouille et oxydation','Portails, grilles, outillage, structures métalliques. La rouille part, le métal sain reste.'],
+  ['paint','Peinture et vernis','Retrait couche par couche, sans attaquer le support. Idéal avant une remise en peinture.'],
+  ['tag','Graffitis et tags','Murs, briques, pierre, mobilier urbain. Le tag disparaît, le support garde sa couleur et sa texture.'],
+  ['car','Restauration de véhicules','Châssis, jantes, pièces anciennes. Les zones fines et les reliefs sont respectés.'],
+  ['stone','Pierre, monuments et sols','Monuments historiques, façades, statues, sols en dalles : on retire la croûte noire, la mousse et les taches sans rayer la pierre.'],
+  ['mold','Moules et pièces industrielles','Moules, outillages, graisse, calamine et soudures, nettoyés sur place avec un arrêt de production réduit.']
+];
+document.getElementById('cards').innerHTML = services.map(s =>
+  `<article class="card">${ico[s[0]]}<h3>${s[1]}</h3><p>${s[2]}</p></article>`).join('');
+
+const safety = [
+  ['Zone balisée et contrôlée','Périmètre délimité et signalé avant la mise en marche. Personne n’entre sans protection.'],
+  ['Lunettes laser adaptées','Opérateurs et personnes présentes portent des lunettes filtrant la longueur d’onde du laser.'],
+  ['Aspiration des fumées','Les particules retirées sont aspirées et filtrées à la source, pour un air sain sur le chantier.'],
+  ['Équipements de protection','Gants, vêtements couvrants et protection respiratoire selon le matériau traité.'],
+  ['Essai sur petite zone','Avant tout chantier, on teste les réglages sur une zone discrète. Vous validez le résultat.']
+];
+document.getElementById('safety').innerHTML = safety.map((s,i) =>
+  `<li><i>${i+1}</i><div><h3>${s[0]}</h3><p>${s[1]}</p></div></li>`).join('');
+
+const steps = [
+  ['Votre demande','Vous décrivez la pièce, avec une photo si possible.'],
+  ['Diagnostic et devis','On évalue le matériau, la surface et la couche à retirer. Devis clair, sans engagement.'],
+  ['Intervention','En atelier ou sur place, zone balisée, protocole de sécurité appliqué.'],
+  ['Contrôle final','On vérifie la surface avec vous. Elle est prête pour la peinture ou la protection.']
+];
+document.getElementById('steps').innerHTML = steps.map(s =>
+  `<div class="step"><h3>${s[0]}</h3><p>${s[1]}</p></div>`).join('');
+
+document.getElementById('yr').textContent = new Date().getFullYear();
+
+const form = document.getElementById('form');
+const ok = document.getElementById('ok');
+form.addEventListener('submit', e => {
+  e.preventDefault();
+  const n = document.getElementById('f-name'), m = document.getElementById('f-mail');
+  if (!n.value.trim() || !m.value.includes('@')) {
+    ok.textContent = 'Merci d’indiquer votre nom et un e-mail valide.';
+    ok.classList.add('on'); (n.value.trim() ? m : n).focus(); return;
+  }
+  ok.textContent = 'Merci ' + n.value.trim() + ' ! Ce formulaire est une démonstration : il n’envoie encore rien. Appelez-nous en attendant.';
+  ok.classList.add('on');
+});
+
+/* ---------- Scène 3D ---------- */
+const fig = document.getElementById('fig');
+const pct = document.getElementById('pct');
+if (window.THREE) {
+  const T = THREE;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const renderer = new T.WebGLRenderer({antialias:true, alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  fig.prepend(renderer.domElement);
+  const scene = new T.Scene();
+  const cam = new T.PerspectiveCamera(36, 1, 0.1, 50);
+
+  scene.add(new T.HemisphereLight(0xdfe6ef, 0x15171a, 0.75));
+  const sun = new T.DirectionalLight(0xffffff, 0.9); sun.position.set(-3, 5, 3); scene.add(sun);
+  const glow = new T.PointLight(0xff5a1f, 2.2, 3.2); scene.add(glow);
+
+  const PW = 4, PD = 2.6, TW = 1024, TH = 666;
+  const mk = () => { const c = document.createElement('canvas'); c.width = TW; c.height = TH; return c; };
+  const clean = mk(), wall = mk(), stone = mk(), floor = mk(), rust = mk(), out = mk();
+  const sc = stone.getContext('2d'), fc = floor.getContext('2d');
+  const cc = clean.getContext('2d'), wc = wall.getContext('2d'), rc = rust.getContext('2d'), oc = out.getContext('2d');
+
+  let seed = 7;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+  // Acier brossé
+  const g = cc.createLinearGradient(0, 0, TW, TH);
+  g.addColorStop(0, '#c9d0d8'); g.addColorStop(.5, '#9aa4af'); g.addColorStop(1, '#d6dce2');
+  cc.fillStyle = g; cc.fillRect(0, 0, TW, TH);
+  for (let i = 0; i < 1400; i++) {
+    cc.strokeStyle = `rgba(${rnd() < .5 ? '255,255,255' : '40,46,54'},${.05 + rnd() * .08})`;
+    const y = rnd() * TH; cc.beginPath(); cc.moveTo(0, y); cc.lineTo(TW, y + rnd() * 4 - 2); cc.stroke();
+  }
+
+  // Mur de briques
+  wc.fillStyle = '#b9ada0'; wc.fillRect(0, 0, TW, TH);
+  const bw = 96, bh = 40;
+  for (let r = 0; r * bh < TH; r++) for (let c = -1; c * bw < TW; c++) {
+    const x0 = c * bw + (r % 2 ? bw / 2 : 0), t = rnd();
+    wc.fillStyle = `rgb(${150 + t * 40 | 0},${70 + t * 25 | 0},${50 + t * 15 | 0})`;
+    wc.fillRect(x0 + 3, r * bh + 3, bw - 6, bh - 6);
+    wc.fillStyle = 'rgba(0,0,0,.12)'; wc.fillRect(x0 + 3, r * bh + bh - 9, bw - 6, 6);
+  }
+  // Pierre de taille d'un monument, avec frise sculptée
+  sc.fillStyle = '#a8977a'; sc.fillRect(0, 0, TW, TH);
+  for (let r = 0; r < 5; r++) for (let c = -1; c < 6; c++) {
+    const w = 220, h = 112, x0 = c * w + (r % 2 ? w / 2 : 0), y0 = 150 + r * h, t = rnd();
+    const gg = sc.createLinearGradient(x0, y0, x0 + w, y0 + h);
+    gg.addColorStop(0, `rgb(${200 + t * 18 | 0},${184 + t * 16 | 0},${150 + t * 14 | 0})`); gg.addColorStop(1, `rgb(${178 + t * 15 | 0},${162 + t * 12 | 0},${130 + t * 10 | 0})`);
+    sc.fillStyle = gg; sc.fillRect(x0 + 3, y0 + 3, w - 6, h - 6);
+  }
+  sc.fillStyle = '#e6d8bb'; sc.fillRect(0, 0, TW, 140);
+  sc.fillStyle = '#c9b892'; sc.fillRect(0, 118, TW, 22); sc.fillRect(0, 0, TW, 14);
+  for (let x = 30; x < TW; x += 80) {
+    sc.fillStyle = '#c4b28c'; sc.beginPath(); sc.arc(x, 66, 28, 0, 7); sc.fill();
+    sc.fillStyle = '#efe3c9'; sc.beginPath(); sc.arc(x - 4, 62, 18, 0, 7); sc.fill();
+    sc.fillStyle = '#d4c39f'; sc.beginPath(); sc.arc(x, 66, 7, 0, 7); sc.fill();
+  }
+  // Sol en dalles de pierre
+  fc.fillStyle = '#5c5850'; fc.fillRect(0, 0, TW, TH);
+  for (let y = 0, row = 0; y < TH; row++) {
+    const h = 150 + rnd() * 90;
+    for (let x = -rnd() * 120; x < TW;) {
+      const w = 160 + rnd() * 160, t = rnd();
+      fc.fillStyle = `rgb(${178 + t * 40 | 0},${170 + t * 36 | 0},${155 + t * 30 | 0})`;
+      fc.fillRect(x + 5, y + 5, w - 10, h - 10);
+      fc.fillStyle = 'rgba(255,255,255,.08)'; fc.fillRect(x + 5, y + 5, w - 10, 8);
+      x += w;
+    }
+    y += h;
+  }
+  const crust = (soot, moss) => {
+    rc.globalCompositeOperation = 'source-over';
+    rc.clearRect(0, 0, TW, TH);
+    for (let i = 0; i < 2200; i++) {
+      const y = rnd() * TH, k = soot ? .35 + y / TH * .6 : .6;
+      rc.globalAlpha = (.2 + rnd() * .5) * k;
+      rc.fillStyle = soot ? ['#1c1a17', '#2b2823', '#3a352d'][i % 3] : ['#3d3328', '#4a4030', '#2e2a22'][i % 3];
+      rc.beginPath(); rc.arc(rnd() * TW, y, 4 + rnd() * 30, 0, 7); rc.fill();
+    }
+    if (soot) for (let i = 0; i < 40; i++) {
+      const x = rnd() * TW; rc.globalAlpha = .4 + rnd() * .3; rc.fillStyle = '#1c1a17';
+      rc.globalAlpha = .18 + rnd() * .2; rc.fillRect(x, 120 + rnd() * 60, 3 + rnd() * 6, 150 + rnd() * 380);
+    }
+    if (moss) for (let i = 0; i < 500; i++) {
+      rc.globalAlpha = .3 + rnd() * .5; rc.fillStyle = ['#4f6b2a', '#3d5521', '#66803a'][i % 3];
+      rc.beginPath(); rc.arc(rnd() * TW, rnd() * TH, 3 + rnd() * 16, 0, 7); rc.fill();
+    }
+    rc.globalAlpha = 1;
+  };
+  const paintTag = () => {
+    rc.globalCompositeOperation = 'source-over';
+    rc.clearRect(0, 0, TW, TH);
+    rc.lineCap = rc.lineJoin = 'round';
+    const blob = (col, w, pts) => { rc.strokeStyle = col; rc.lineWidth = w; rc.beginPath(); rc.moveTo(pts[0], pts[1]);
+      for (let i = 2; i < pts.length; i += 4) rc.quadraticCurveTo(pts[i], pts[i + 1], pts[i + 2], pts[i + 3]); rc.stroke(); };
+    const P = [90, 470, 200, 120, 330, 380, 430, 600, 520, 300, 600, 90, 720, 330, 820, 560, 940, 200];
+    blob('#1b1b1f', 70, P); blob('#e0115f', 50, P);
+    blob('#34d1bf', 26, [120, 230, 300, 160, 480, 240, 640, 320, 820, 250, 900, 230, 960, 300]);
+    rc.font = '900 150px Impact, "Arial Black", sans-serif'; rc.textAlign = 'center';
+    rc.lineWidth = 14; rc.strokeStyle = '#1b1b1f'; rc.strokeText('ZEK', TW / 2, 400);
+    rc.fillStyle = '#f5d000'; rc.fillText('ZEK', TW / 2, 400);
+    rc.fillStyle = '#e0115f';
+    for (let i = 0; i < 14; i++) { const x = 150 + rnd() * 700; rc.fillRect(x, 380 + rnd() * 120, 6, 40 + rnd() * 90); }
+  };
+  const paintRust = () => {
+    rc.globalCompositeOperation = 'source-over';
+    rc.fillStyle = '#6a3519'; rc.fillRect(0, 0, TW, TH);
+    const cols = ['#8a4a24', '#a3582a', '#4e2610', '#b8692f', '#5d3a22', '#7a3e1d'];
+    for (let i = 0; i < 2600; i++) {
+      rc.fillStyle = cols[i % cols.length]; rc.globalAlpha = .15 + rnd() * .5;
+      rc.beginPath(); rc.arc(rnd() * TW, rnd() * TH, 2 + rnd() * 26, 0, 7); rc.fill();
+    }
+    rc.globalAlpha = 1;
+  };
+  paintRust();
+
+  const tex = new T.CanvasTexture(out);
+  tex.anisotropy = 4;
+  const plate = new T.Group();
+  const top = new T.Mesh(new T.PlaneGeometry(PW, PD), new T.MeshStandardMaterial({map:tex, metalness:.35, roughness:.5}));
+  top.rotation.x = -Math.PI / 2; top.position.y = .061;
+  const body = new T.Mesh(new T.BoxGeometry(PW, .12, PD), new T.MeshStandardMaterial({color:0x3a4048, metalness:.5, roughness:.6}));
+  plate.add(body, top); plate.rotation.order = 'YXZ'; scene.add(plate);
+
+  // Tête laser
+  const head = new T.Group();
+  const steel = new T.MeshStandardMaterial({color:0x2a2e34, metalness:.6, roughness:.35});
+  const can = new T.Mesh(new T.CylinderGeometry(.13, .13, .5, 24), steel); can.position.y = .25;
+  const nose = new T.Mesh(new T.CylinderGeometry(.06, .11, .16, 24), steel); nose.position.y = -.08;
+  const ring = new T.Mesh(new T.TorusGeometry(.135, .018, 8, 32), new T.MeshBasicMaterial({color:0xff5a1f}));
+  ring.rotation.x = Math.PI / 2; ring.position.y = .3;
+  head.add(can, nose, ring); plate.add(head);
+  const H0 = .75;
+  const beam = new T.Mesh(new T.CylinderGeometry(.012, .012, 1, 8),
+    new T.MeshBasicMaterial({color:0xffb38a, transparent:true, opacity:.9, blending:T.AdditiveBlending, depthWrite:false}));
+  const halo = new T.Mesh(new T.CylinderGeometry(.04, .04, 1, 12),
+    new T.MeshBasicMaterial({color:0xff5a1f, transparent:true, opacity:.35, blending:T.AdditiveBlending, depthWrite:false}));
+  plate.add(beam, halo);
+
+  // Étincelles
+  const N = 220, pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N);
+  const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const sparks = new T.Points(sg, new T.PointsMaterial({color:0xffa060, size:.035, transparent:true, opacity:.95, blending:T.AdditiveBlending, depthWrite:false}));
+  plate.add(sparks);
+  for (let i = 0; i < N; i++) { life[i] = 0; pos[i * 3 + 1] = -9; }
+
+  const what = document.getElementById('what');
+  const modes = [
+    {name:'Rouille sur acier', base:clean, dirty:paintRust, tilt:0, yaw:0, body:0x3a4048},
+    {name:'Graffiti sur mur de briques', base:wall, dirty:paintTag, tilt:.85, yaw:.6, body:0x6b3b2c},
+    {name:'Monument en pierre ancienne', base:stone, dirty:() => crust(true, false), tilt:.85, yaw:-.6, body:0x8f7f62},
+    {name:'Sol en dalles de pierre', base:floor, dirty:() => crust(false, true), tilt:0, yaw:0, body:0x4a4740}
+  ];
+  let mode = 0, tilt = 0, yaw = 0;
+  // Parcours de décapage : balayage en zigzag
+  let lineZ = 0, dir = 1, x = -PW / 2, pause = 0, done = 0;
+  const LINE = .1, SPEED = 2.6;
+  const total = Math.ceil(PD / LINE);
+  const burn = (px, pz) => {
+    const u = (px + PW / 2) / PW * TW, v = (pz + PD / 2) / PD * TH;
+    rc.globalCompositeOperation = 'destination-out';
+    const r = LINE / PD * TH * 1.1;
+    const gr = rc.createRadialGradient(u, v, 0, u, v, r);
+    gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.7, 'rgba(0,0,0,.95)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    rc.fillStyle = gr; rc.beginPath(); rc.arc(u, v, r, 0, 7); rc.fill();
+    return [u, v];
+  };
+  const compose = (u, v, on) => {
+    oc.globalCompositeOperation = 'source-over';
+    oc.drawImage(modes[mode].base, 0, 0); oc.drawImage(rust, 0, 0);
+    if (on) {
+      const gr = oc.createRadialGradient(u, v, 0, u, v, 46);
+      gr.addColorStop(0, 'rgba(255,240,220,.95)'); gr.addColorStop(.3, 'rgba(255,110,40,.55)'); gr.addColorStop(1, 'rgba(255,90,31,0)');
+      oc.globalCompositeOperation = 'lighter'; oc.fillStyle = gr; oc.fillRect(u - 46, v - 46, 92, 92);
+    }
+    tex.needsUpdate = true;
+  };
+
+  const step = dt => {
+    if (pause > 0) {
+      pause -= dt;
+      if (pause <= 0) { mode = (mode + 1) % modes.length; const m = modes[mode]; m.dirty(); what.textContent = m.name; body.material.color.setHex(m.body); lineZ = 0; dir = 1; x = -PW / 2; done = 0; }
+      return null;
+    }
+    const z = -PD / 2 + LINE / 2 + lineZ * LINE;
+    let uv = null;
+    const sub = 6;
+    for (let k = 0; k < sub; k++) { x += dir * SPEED * dt / sub; uv = burn(x, z); }
+    if (x > PW / 2 || x < -PW / 2) {
+      x = Math.max(-PW / 2, Math.min(PW / 2, x)); dir *= -1; lineZ++; done = lineZ;
+      if (lineZ >= total) pause = 2.2;
+    }
+    return {x, z, uv};
+  };
+
+  const place = (p, t) => {
+    const on = !!p;
+    head.position.set(p ? p.x : 0, H0, p ? p.z : 0);
+    beam.visible = halo.visible = on; glow.intensity = on ? 2 + Math.sin(t * 40) * .4 : 0;
+    if (on) {
+      const len = H0 - .14 - .061;
+      for (const b of [beam, halo]) { b.scale.y = len; b.position.set(p.x, .061 + len / 2, p.z); }
+      halo.material.opacity = .28 + Math.sin(t * 55) * .08;
+      const w = new T.Vector3(p.x, .1, p.z); plate.localToWorld(w); glow.position.copy(w);
+    }
+    pct.textContent = Math.min(100, Math.round(done / total * 100)) + ' %';
+    return on;
+  };
+
+  const spark = (p, dt) => {
+    for (let i = 0; i < N; i++) {
+      const j = i * 3;
+      if (life[i] <= 0) {
+        if (p && rnd() < .35) {
+          life[i] = .3 + rnd() * .5;
+          pos[j] = p.x; pos[j + 1] = .07; pos[j + 2] = p.z;
+          const a = rnd() * 6.28, s = .6 + rnd() * 1.6;
+          vel[j] = Math.cos(a) * s - dir * .6; vel[j + 1] = 1 + rnd() * 2; vel[j + 2] = Math.sin(a) * s;
+        } else { pos[j + 1] = -9; continue; }
+      }
+      life[i] -= dt; vel[j + 1] -= 6 * Math.cos(tilt) * dt; vel[j + 2] += 6 * Math.sin(tilt) * dt;
+      pos[j] += vel[j] * dt; pos[j + 1] += vel[j + 1] * dt; pos[j + 2] += vel[j + 2] * dt;
+      if (pos[j + 1] < .065) { pos[j + 1] = .065; vel[j + 1] *= -.3; }
+    }
+    sg.attributes.position.needsUpdate = true;
+  };
+
+  const size = () => {
+    const w = fig.clientWidth, h = fig.clientHeight;
+    renderer.setSize(w, h, false); cam.aspect = w / h;
+    const narrow = w / h < 1.2;
+    cam.position.set(0, narrow ? 4.4 : 3.1, narrow ? 5.6 : 4.3);
+    cam.lookAt(0, -.05, 0); cam.updateProjectionMatrix();
+  };
+  const ro = new ResizeObserver(size); ro.observe(fig); size();
+
+  if (still) {
+    for (let i = 0; i < 2000 && lineZ < total / 2; i++) step(.02);
+    plate.rotation.set(.05, -.25, 0);
+    const p = {x, z:-PD / 2 + LINE / 2 + lineZ * LINE, uv:burn(x, -PD / 2 + LINE / 2 + lineZ * LINE)};
+    compose(p.uv[0], p.uv[1], true); place(p, 0); spark(null, 0);
+    renderer.render(scene, cam);
+    new ResizeObserver(() => renderer.render(scene, cam)).observe(fig);
+  } else {
+    let last = performance.now(), t = 0, seen = true;
+    const io = new IntersectionObserver(e => { seen = e[0].isIntersecting; }); io.observe(fig);
+    const loop = now => {
+      requestAnimationFrame(loop);
+      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      if (!seen || document.hidden) return;
+      t += dt;
+      const p = step(dt);
+      compose(p ? p.uv[0] : 0, p ? p.uv[1] : 0, !!p);
+      place(p, t); spark(p, dt);
+      tilt += (modes[mode].tilt - tilt) * Math.min(1, dt * 2.5);
+      yaw += (modes[mode].yaw - yaw) * Math.min(1, dt * 2.5);
+      plate.rotation.y = yaw + Math.sin(t * .25) * (modes[mode].tilt ? .12 : .35) - .1;
+      plate.rotation.x = tilt + .04 + Math.sin(t * .18) * .03;
+      renderer.render(scene, cam);
+    };
+    requestAnimationFrame(loop);
+  }
+} else {
+  fig.style.background = 'linear-gradient(90deg,#c9d0d8 0 45%,#6a3519 45%)';
+}
+}
+</script>
+</body>
+</html>
