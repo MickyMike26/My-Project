@@ -127,7 +127,7 @@ footer .wrap{display:flex;gap:12px 32px;flex-wrap:wrap;justify-content:space-bet
         </div>
       </div>
     </div>
-    <div class="fig" id="fig" role="img" aria-label="Animation 3D : une tête laser décape une plaque d'acier rouillée, puis efface un graffiti sur un mur de briques, nettoie la pierre d'un monument ancien et un sol en dalles, ligne après ligne.">
+    <div class="fig" id="fig" role="img" aria-label="Film d'animation 3D : une tête laser décape une plaque d'acier rouillée, puis efface un graffiti sur un mur de briques, nettoie la pierre d'un monument ancien et un sol en dalles, ligne après ligne.">
       <div class="tag"><span id="what">Rouille sur acier</span><span>Surface décapée : <b id="pct">0 %</b></span></div>
     </div>
     <div class="facts">
@@ -214,6 +214,14 @@ footer .wrap{display:flex;gap:12px 32px;flex-wrap:wrap;justify-content:space-bet
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/BokehShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/BokehPass.js"></script>
 <script>
 {
 const ico = {
@@ -270,23 +278,26 @@ form.addEventListener('submit', e => {
   ok.classList.add('on');
 });
 
-/* ---------- Scène 3D ---------- */
+/* ---------- Scène 3D, filmée comme un court métrage ---------- */
 const fig = document.getElementById('fig');
 const pct = document.getElementById('pct');
 const what = document.getElementById('what');
 if (window.THREE) {
   const T = THREE;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const renderer = new T.WebGLRenderer({antialias:true, alpha:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.outputEncoding = T.sRGBEncoding;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = .95;
+  const post = !!(T.EffectComposer && T.RenderPass && T.ShaderPass && T.UnrealBloomPass);
+  const renderer = new T.WebGLRenderer({antialias:!post, powerPreference:'high-performance'});
+  const PR = Math.min(devicePixelRatio, post ? 1.5 : 2);
+  renderer.setPixelRatio(PR);
+  if (!post) { renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; }
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   fig.prepend(renderer.domElement);
+  const BG = 0x0a0b0d;
   const scene = new T.Scene();
-  const cam = new T.PerspectiveCamera(32, 1, 0.1, 50);
+  scene.background = new T.Color(BG);
+  scene.fog = new T.FogExp2(BG, .085);
+  const cam = new T.PerspectiveCamera(30, 1, 0.05, 60);
 
   // Studio : boîtes à lumière pour les reflets du métal
   const env = new T.Scene();
@@ -295,21 +306,21 @@ if (window.THREE) {
     const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k), side:T.DoubleSide}));
     m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m);
   };
-  panel(7, 3, 0, 6, 1, 0xffffff, 1.6);
-  panel(3, 5, -6, 2, 2, 0xdfe8ff, 1.3);
-  panel(3, 5, 6, 2, -1, 0xffd9bf, 1);
-  panel(12, 1.5, 0, 0, -7, 0x3a3f46, 1);
+  panel(7, 3, 0, 6, 1, 0xffffff, 1.5);
+  panel(3, 5, -6, 2, 2, 0xdfe8ff, 1.1);
+  panel(3, 5, 6, 2, -1, 0xffd9bf, .9);
+  panel(12, 1.5, 0, 0, -7, 0x3a3f46, .8);
   const pmrem = new T.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(env, 0.04).texture;
 
-  const key = new T.DirectionalLight(0xfff3e6, 1.7);
-  key.position.set(-2.5, 6, 3); key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.radius = 4;
-  Object.assign(key.shadow.camera, {left:-3.5, right:3.5, top:3.5, bottom:-3.5, near:1, far:16});
-  scene.add(key, new T.HemisphereLight(0xcfd8e6, 0x101114, 0.3));
-  const glow = new T.PointLight(0xff7a3a, 0, 2.6, 2); scene.add(glow);
-  const floor = new T.Mesh(new T.PlaneGeometry(24, 24), new T.ShadowMaterial({opacity:.5}));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -1.15; floor.receiveShadow = true; scene.add(floor);
+  // Éclairage de plateau : projecteur principal, contre-jour froid
+  const key = new T.SpotLight(0xfff0e0, 1.9, 0, .62, .75, 0);
+  key.position.set(-3.2, 7, 5); key.target.position.set(0, .8, 0);
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0015; key.shadow.normalBias = .03; key.shadow.radius = 3;
+  key.shadow.camera.near = 2; key.shadow.camera.far = 20;
+  const rim = new T.DirectionalLight(0x86a6ff, .8); rim.position.set(3.5, 3, -5);
+  scene.add(key, key.target, rim, new T.HemisphereLight(0xb8c4d6, 0x0c0d10, .18));
+  const glow = new T.PointLight(0xff7a3a, 0, 2.8, 2); scene.add(glow);
 
   // ---------- Textures procédurales ----------
   const TW = 1024, TH = 666, NW = 512, NH = 333, PW = 4, PD = 2.6;
@@ -482,10 +493,10 @@ if (window.THREE) {
   });
 
   const modes = [
-    {name:'Rouille sur acier', base:steel, dirty:rustDirt, tilt:0, yaw:0, th:.1, side:[0x5a6068, 1, .4], bump:.006, smoke:0x6a5a50},
-    {name:'Graffiti sur mur de briques', base:brick, dirty:tagDirt, tilt:.85, yaw:.6, th:.34, side:[0x7a4030, 0, .9], bump:.03, smoke:0x8a8a8a},
-    {name:'Monument en pierre ancienne', base:stone, dirty:sootDirt, tilt:.85, yaw:-.6, th:.4, side:[0x5e5444, 0, .9], bump:.035, smoke:0x9a948a},
-    {name:'Sol en dalles de pierre', base:floorS, dirty:grimeDirt, tilt:0, yaw:0, th:.18, side:[0x34312c, 0, .9], bump:.03, smoke:0x8c877d}
+    {name:'Rouille sur acier', base:steel, dirty:rustDirt, tilt:0, th:.1, side:[0x5a6068, 1, .4], bump:.006, smoke:0x6a5a50},
+    {name:'Graffiti sur mur de briques', base:brick, dirty:tagDirt, tilt:Math.PI / 2, th:.34, side:[0x7a4030, 0, .9], bump:.03, smoke:0x8a8a8a},
+    {name:'Monument en pierre ancienne', base:stone, dirty:sootDirt, tilt:Math.PI / 2, th:.4, side:[0x5e5444, 0, .9], bump:.035, smoke:0x9a948a},
+    {name:'Sol en dalles de pierre', base:floorS, dirty:grimeDirt, tilt:0, th:.18, side:[0x34312c, 0, .9], bump:.03, smoke:0x8c877d}
   ];
 
   // ---------- Objets ----------
@@ -494,7 +505,7 @@ if (window.THREE) {
   tCol.encoding = tE.encoding = T.sRGBEncoding;
   tCol.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const topMat = new T.MeshStandardMaterial({map:tCol, bumpMap:tS, roughnessMap:tS, metalnessMap:tS, roughness:1, metalness:1, emissiveMap:tE, emissive:0xffffff, emissiveIntensity:.9});
-  const plate = new T.Group(); plate.rotation.order = 'YXZ'; scene.add(plate);
+  const plate = new T.Group(); scene.add(plate);
   const top = new T.Mesh(new T.PlaneGeometry(PW, PD), topMat); top.rotation.x = -Math.PI / 2; top.receiveShadow = true;
   const sideMat = new T.MeshStandardMaterial({color:0x5a6068});
   const body = new T.Mesh(new T.BoxGeometry(PW, 1, PD), sideMat); body.castShadow = body.receiveShadow = true;
@@ -554,17 +565,91 @@ if (window.THREE) {
     s.userData = {life:0, v:new T.Vector3()}; s.visible = false; plate.add(s); puffs.push(s);
   }
 
-  // ---------- Parcours ----------
+  // ---------- Décor : sol en béton, supports, poussière ----------
+  const [gcv, gcx] = mk(NW, NH);
+  {
+    const im = gcx.createImageData(NW, NH);
+    for (let i = 0; i < NW * NH; i++) {
+      const v = 26 + n1[i] * 26 + n3[i] * 14 + (n2[i] > .8 ? -14 : 0), p = i * 4;
+      im.data[p] = v; im.data[p + 1] = v; im.data[p + 2] = v + 3; im.data[p + 3] = 255;
+    }
+    gcx.putImageData(im, 0, 0);
+  }
+  const gTexC = new T.CanvasTexture(gcv);
+  gTexC.encoding = T.sRGBEncoding; gTexC.wrapS = gTexC.wrapT = T.MirroredRepeatWrapping; gTexC.repeat.set(3, 3);
+  const gTexB = new T.CanvasTexture(gcv); gTexB.wrapS = gTexB.wrapT = T.MirroredRepeatWrapping; gTexB.repeat.set(3, 3);
+  const ground = new T.Mesh(new T.PlaneGeometry(18, 18), new T.MeshStandardMaterial({map:gTexC, bumpMap:gTexB, bumpScale:.01, roughness:.92, metalness:0}));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const stands = new T.Group();
+  for (const sx2 of [-1.35, 1.35]) {
+    const b = new T.Mesh(new T.BoxGeometry(.32, .5, 2.2), M({color:0x23272c, metalness:.7, roughness:.45}));
+    b.position.set(sx2, .25, 0); b.castShadow = b.receiveShadow = true; stands.add(b);
+  }
+  scene.add(stands);
+  const DN = 420, dpos = new Float32Array(DN * 3), dvel = new Float32Array(DN * 3);
+  seed = 71;
+  for (let i = 0; i < DN; i++) {
+    dpos.set([(rnd() - .5) * 9, rnd() * 4.5, (rnd() - .5) * 6], i * 3);
+    dvel.set([(rnd() - .5) * .04, (rnd() - .4) * .03, (rnd() - .5) * .04], i * 3);
+  }
+  const dG = new T.BufferGeometry(); dG.setAttribute('position', new T.BufferAttribute(dpos, 3));
+  const dust = new T.Points(dG, new T.PointsMaterial({map:gTex, color:0xffe9d0, size:.028, transparent:true, opacity:.5, blending:T.AdditiveBlending, depthWrite:false}));
+  scene.add(dust);
+
+  // ---------- Post-production : mise au point, halo, étalonnage, grain ----------
+  let composer = null, bokeh = null, grade = null;
+  if (post) {
+    const rt = new T.WebGLRenderTarget(2, 2, {type:T.HalfFloatType, format:T.RGBAFormat, minFilter:T.LinearFilter, magFilter:T.LinearFilter});
+    composer = new T.EffectComposer(renderer, rt);
+    composer.setPixelRatio(PR);
+    composer.addPass(new T.RenderPass(scene, cam));
+    if (T.BokehPass && innerWidth > 700) {
+      bokeh = new T.BokehPass(scene, cam, {focus:3, aperture:.004, maxblur:.006, width:2, height:2});
+      composer.addPass(bokeh);
+    }
+    composer.addPass(new T.UnrealBloomPass(new T.Vector2(256, 256), .5, .4, .95));
+    grade = new T.ShaderPass({
+      uniforms:{tDiffuse:{value:null}, time:{value:0}, bright:{value:1}, bars:{value:0}},
+      vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:[
+        'uniform sampler2D tDiffuse;uniform float time,bright,bars;varying vec2 vUv;',
+        'float rnd(vec2 c){return fract(sin(dot(c,vec2(12.9898,78.233)))*43758.5453);}',
+        'vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}',
+        'void main(){',
+        ' vec2 d=vUv-.5;float ca=.004*dot(d,d)*4.;',
+        ' vec3 c=vec3(texture2D(tDiffuse,vUv+d*ca).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-d*ca).b);',
+        ' c=aces(c*.9);',
+        ' float l=dot(c,vec3(.2126,.7152,.0722));',
+        ' c=mix(c,c*vec3(.84,.98,1.1),(1.-l)*.55);',
+        ' c=mix(c,c*vec3(1.1,1.,.88),l*.45);',
+        ' c=pow(c,vec3(1./2.2));',
+        ' c*=1.-dot(d,d)*1.25;',
+        ' c+=(rnd(vUv*vec2(1733.,977.)+fract(time))-.5)*.05;',
+        ' if(abs(vUv.y-.5)>.5-bars)c=vec3(0.);',
+        ' gl_FragColor=vec4(c*bright,1.);}'
+      ].join('\n')
+    });
+    composer.addPass(grade);
+  }
+
+  // ---------- Parcours du laser ----------
   const total = Math.round(PD / LINE);
-  let mode = 0, tilt = 0, yaw = 0, sy = .05, row = 0, dir = 1, x = -PW / 2, pause = 0, done = 0, puffT = 0;
-  const SPEED = 1.15;
+  let mode = 0, tilt = 0, sy = .05, row = 0, dir = 1, x = -PW / 2, pause = 0, done = 0, puffT = 0, waiting = false;
+  const SPEED = 1.15, upL = new T.Vector3(0, 1, 0);
   const apply = i => {
     const m = modes[i];
-    sy = m.th / 2; body.scale.y = m.th; top.position.y = sy + .001;
+    sy = m.th / 2; body.scale.y = m.th - .012; body.position.y = -.006; top.position.y = sy + .001;
     sideMat.color.setHex(m.side[0]); sideMat.metalness = m.side[1]; sideMat.roughness = m.side[2];
     topMat.bumpScale = m.bump; what.textContent = m.name;
-    for (const p of puffs) p.material.color.setHex(m.smoke);
+    for (const p of puffs) { p.material.color.setHex(m.smoke); p.visible = false; p.userData.life = 0; }
+    tilt = m.tilt; plate.rotation.set(tilt, 0, 0);
+    if (tilt) plate.position.set(0, PD / 2 + .002, 0);
+    else if (i === 0) plate.position.set(0, .5 + sy, 0);
+    else plate.position.set(0, .006 - sy, 0);
+    stands.visible = i === 0;
+    upL.set(0, Math.cos(tilt), -Math.sin(tilt));
     m.dirty(); ex.globalCompositeOperation = 'source-over'; ex.fillStyle = '#000'; ex.fillRect(0, 0, NW, NH);
+    row = 0; dir = 1; x = -PW / 2; done = 0; pause = 0; waiting = false;
   };
   const dab = (c, u, v, r, col) => {
     const g = c.createRadialGradient(u, v, 0, u, v, r);
@@ -588,25 +673,24 @@ if (window.THREE) {
     sx.drawImage(b.surf, 0, 0); sx.drawImage(dm, 0, 0);
     tCol.needsUpdate = tS.needsUpdate = tE.needsUpdate = true;
   };
+  let last = {x:-PW / 2, z:-PD / 2 + LINE / 2};
   const step = dt => {
     ex.globalCompositeOperation = 'source-over'; ex.fillStyle = `rgba(0,0,0,${Math.min(1, dt * 3)})`; ex.fillRect(0, 0, NW, NH);
-    if (pause > 0) {
-      pause -= dt;
-      if (pause <= 0) { mode = (mode + 1) % modes.length; apply(mode); row = 0; dir = 1; x = -PW / 2; done = 0; }
-      return null;
-    }
+    if (pause > 0) { pause -= dt; if (pause <= 0) waiting = true; return null; }
+    if (waiting) return null;
     const z = -PD / 2 + LINE / 2 + row * LINE;
     for (let k = 0; k < 4; k++) { x += dir * SPEED * dt / 4; burn(x, z); }
     if (x > PW / 2 || x < -PW / 2) {
       x = Math.max(-PW / 2, Math.min(PW / 2, x)); dir *= -1; row++; done = row;
-      if (row >= total) pause = 2.4;
+      if (row >= total) pause = 3.6;
     }
-    return {x, z};
+    last = {x, z};
+    return last;
   };
   const place = (p, t) => {
-    const on = !!p, wob = Math.sin(t * 3.1) * .004;
-    head.position.set(p ? p.x : 0, sy + STAND + wob, p ? p.z : 0);
-    head.rotation.z = p ? -dir * .05 : 0;
+    const on = !!p, wob = Math.sin(t * 3.1) * .004, q = p || last;
+    head.position.set(q.x, sy + STAND + (on ? wob : .12), q.z);
+    head.rotation.z = on ? -dir * .05 : 0;
     fan.visible = lineM.visible = halo.visible = dot.visible = on;
     glow.intensity = on ? 2.6 + Math.sin(t * 47) * .6 + Math.sin(t * 13) * .3 : 0;
     if (on) {
@@ -614,7 +698,7 @@ if (window.THREE) {
       a.set([p.x, yt, p.z, p.x, ys, p.z - LINE / 2, p.x, ys, p.z + LINE / 2]); fanG.attributes.position.needsUpdate = true;
       fan.material.opacity = .12 + Math.sin(t * 61) * .04;
       lineM.position.set(p.x, sy + .003, p.z); lineM.material.opacity = .7 + Math.sin(t * 90) * .25;
-      const hs = .5 + Math.sin(t * 53) * .06 + Math.sin(t * 17) * .05;
+      const hs = .32 + Math.sin(t * 53) * .04 + Math.sin(t * 17) * .03;
       halo.position.set(p.x, sy + .03, p.z); halo.scale.set(hs, hs, 1);
       dot.position.set(p.x, sy + .02, p.z + Math.sin(t * 70) * LINE * .45);
       const w = new T.Vector3(p.x, sy + .12, p.z); plate.localToWorld(w); glow.position.copy(w);
@@ -639,60 +723,104 @@ if (window.THREE) {
       const k = Math.max(0, sl[i] * 1.6);
       lp[q] = sp[j]; lp[q + 1] = sp[j + 1]; lp[q + 2] = sp[j + 2];
       lp[q + 3] = sp[j] - sv[j] * .035; lp[q + 4] = sp[j + 1] - sv[j + 1] * .035; lp[q + 5] = sp[j + 2] - sv[j + 2] * .035;
-      lc[q] = k; lc[q + 1] = .82 * k; lc[q + 2] = .5 * k; lc[q + 3] = .6 * k; lc[q + 4] = .18 * k; lc[q + 5] = 0;
+      lc[q] = k * 1.4; lc[q + 1] = .9 * k; lc[q + 2] = .45 * k; lc[q + 3] = .6 * k; lc[q + 4] = .18 * k; lc[q + 5] = 0;
     }
     sG.attributes.position.needsUpdate = sG.attributes.color.needsUpdate = true;
     puffT -= dt;
     for (const s of puffs) {
       const u = s.userData;
       if (u.life <= 0 && p && puffT <= 0) {
-        puffT = .07; u.life = u.max = 1.4 + rnd() * .8; s.visible = true;
+        puffT = .07; u.life = u.max = 1.6 + rnd() * .8; s.visible = true;
         s.position.set(p.x + (rnd() - .5) * .05, sy + .05, p.z + (rnd() - .5) * LINE);
-        u.v.set((rnd() - .5) * .15 - dir * .1, .35 + rnd() * .25, (rnd() - .5) * .15);
+        u.v.set((rnd() - .5) * .15 - dir * .1, .12, (rnd() - .5) * .15).addScaledVector(upL, .3 + rnd() * .2);
         s.material.rotation = rnd() * 6.28;
       }
       if (u.life > 0) {
         u.life -= dt; const k = 1 - u.life / u.max;
-        s.position.addScaledVector(u.v, dt); u.v.multiplyScalar(1 - dt * .4);
-        const sc2 = .12 + k * .7; s.scale.set(sc2, sc2, 1);
-        s.material.opacity = Math.sin(Math.min(1, k * 1.2) * Math.PI) * .32;
+        s.position.addScaledVector(u.v, dt); u.v.multiplyScalar(1 - dt * .3);
+        const sc2 = .12 + k * .8; s.scale.set(sc2, sc2, 1);
+        s.material.opacity = Math.sin(Math.min(1, k * 1.2) * Math.PI) * .3;
         if (u.life <= 0) s.visible = false;
       }
     }
+    for (let i = 0; i < DN * 3; i += 3) {
+      dpos[i] += dvel[i] * dt; dpos[i + 1] += dvel[i + 1] * dt; dpos[i + 2] += dvel[i + 2] * dt;
+      if (dpos[i + 1] > 4.5) dpos[i + 1] = 0; if (dpos[i + 1] < 0) dpos[i + 1] = 4.5;
+    }
+    dG.attributes.position.needsUpdate = true;
+  };
+
+  // ---------- Réalisation : plans de caméra et coupes ----------
+  // F : point vu depuis la surface (le long, vers le spectateur, au-dessus), dans le repère de la plaque
+  const F = (bx, bz, ax, toward, above) => tilt
+    ? new T.Vector3(bx + ax, sy + toward, bz - above)
+    : new T.Vector3(bx + ax, sy + above, bz + toward);
+  const W = v => plate.localToWorld(v);
+  const shots = [
+    {d:6, at:(k, q) => [W(F(0, 0, -1.7 + 1.3 * k, 5.4 - 1 * k, 2.3 - .3 * k)), W(F(0, 0, 0, 0, 0)), 0]},
+    {d:8, at:(k, q) => [W(F(q.x, q.z, .75, 1.2, .55)), W(F(q.x, q.z, 0, 0, 0)), 1]},
+    {d:7, at:(k, q) => [W(F(q.x, q.z, dir * 1.2, .5, .16)), W(F(q.x, q.z, 0, 0, .02)), 1]},
+    {d:6, at:(k, q) => [W(F(q.x, q.z, -.25 + .3 * k, .35, 1.7)), W(F(q.x, q.z, 0, 0, 0)), 1]},
+    {d:99, at:(k, q) => [W(F(0, 0, .4 - .8 * k, 3.2 + 2.2 * k, 1 + 1.4 * k)), W(F(0, 0, 0, 0, 0)), 0]}
+  ];
+  let shot = 0, shotT = 0, cut = null, snap = true, bright = 1;
+  const cp = new T.Vector3(), cl = new T.Vector3();
+  const goto = (next, cb) => { if (!cut) cut = {t:0, next, cb, done:false}; };
+  const direct = (dt, t, p) => {
+    shotT += dt;
+    if (!cut) {
+      if (waiting) goto(0, () => { mode = (mode + 1) % modes.length; apply(mode); });
+      else if (pause > 0 && shot !== 4) goto(4);
+      else if (pause <= 0 && shot !== 4 && shotT > shots[shot].d) goto(shot === 0 || shot === 3 ? 1 : shot + 1);
+    }
+    if (cut) {
+      cut.t += dt;
+      if (cut.t >= .28 && !cut.done) { cut.done = true; if (cut.cb) cut.cb(); shot = cut.next; shotT = 0; snap = true; }
+      bright = cut.t < .28 ? 1 - cut.t / .28 : Math.min(1, (cut.t - .28) / .4);
+      if (cut.t > .7) { cut = null; bright = 1; }
+    }
+    const s = shots[shot], k = Math.min(1, shotT / Math.min(s.d, shot === 4 ? 4 : s.d));
+    const r = s.at(k, p || last), e = snap ? 1 : 1 - Math.exp(-dt * (r[2] ? 3.2 : 8));
+    cp.lerp(r[0], e); cl.lerp(r[1], e); snap = false;
+    cam.position.copy(cp);
+    if (r[2]) cam.position.add(new T.Vector3(Math.sin(t * 1.3) * .012, Math.sin(t * 1.7 + 1) * .01, Math.sin(t * .9 + 2) * .012));
+    cam.position.y = Math.max(.18, cam.position.y);
+    cam.lookAt(cl);
+    if (bokeh) bokeh.uniforms.focus.value = cam.position.distanceTo(cl);
+    if (grade) { grade.uniforms.bright.value = bright; grade.uniforms.time.value = t; }
+    else renderer.toneMappingExposure = bright;
   };
 
   const size = () => {
-    const w = fig.clientWidth, h = fig.clientHeight;
-    renderer.setSize(w, h, false); cam.aspect = w / h;
-    const narrow = w / h < 1.2;
-    cam.position.set(0, narrow ? 4.6 : 3.2, narrow ? 6 : 4.6);
-    cam.lookAt(0, -.05, 0); cam.updateProjectionMatrix();
+    const w = fig.clientWidth, h = fig.clientHeight, a = w / h;
+    renderer.setSize(w, h, false); cam.aspect = a;
+    cam.fov = a < 1.2 ? 44 : 30; cam.updateProjectionMatrix();
+    if (composer) {
+      composer.setSize(w, h);
+      if (bokeh) bokeh.uniforms.aspect.value = a;
+      grade.uniforms.bars.value = a > 1.45 ? Math.max(0, .5 * (1 - a / 2.39)) : 0;
+    }
   };
-  const ro = new ResizeObserver(size); ro.observe(fig); size();
+  const frame = () => composer ? composer.render() : renderer.render(scene, cam);
+  const ro = new ResizeObserver(() => { size(); if (still) frame(); }); ro.observe(fig); size();
   apply(0);
 
   if (still) {
     let p = null;
     for (let i = 0; i < 4000 && row < total / 2; i++) p = step(.02);
     ex.fillStyle = '#000'; ex.fillRect(0, 0, NW, NH); burn(p.x, p.z);
-    plate.rotation.set(.04, -.25, 0); compose(); place(p, 0);
-    renderer.render(scene, cam);
-    const ro2 = new ResizeObserver(() => renderer.render(scene, cam)); ro2.observe(fig);
+    shot = 1; compose(); place(p, 0); direct(0, 0, p); frame();
   } else {
-    let last = performance.now(), t = 0, seen = true;
+    let lt = performance.now(), t = 0, seen = true;
     const io = new IntersectionObserver(e => { seen = e[0].isIntersecting; }); io.observe(fig);
     const loop = now => {
       requestAnimationFrame(loop);
-      const dt = Math.min(.05, (now - last) / 1000); last = now;
+      const dt = Math.min(.05, (now - lt) / 1000); lt = now;
       if (!seen || document.hidden) return;
       t += dt;
       const p = step(dt);
-      compose(); place(p, t); effects(p, dt);
-      const m = modes[mode], e = Math.min(1, dt * 2.5);
-      tilt += (m.tilt - tilt) * e; yaw += (m.yaw - yaw) * e;
-      plate.rotation.y = yaw + Math.sin(t * .25) * (m.tilt ? .12 : .3) - .1;
-      plate.rotation.x = tilt + .04 + Math.sin(t * .18) * .03;
-      renderer.render(scene, cam);
+      compose(); place(p, t); effects(p, dt); direct(dt, t, p);
+      frame();
     };
     requestAnimationFrame(loop);
   }
